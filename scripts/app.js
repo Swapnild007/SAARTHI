@@ -33,8 +33,7 @@ const SaarthiApp = (() => {
   let activeController=null;
   let pendingAttachmentRead=Promise.resolve();
   let retryTarget=null;
-  // Personal mode deliberately uses only a user-entered key in this tab's memory.
-  let personalKey='';
+  let usePrivateChat=false;
   let historySnapshot=null;
   let historyReadFailed=false;
   const attachmentsByAssistant=Object.create(null);
@@ -1008,52 +1007,30 @@ const SaarthiApp = (() => {
 
   const parseCommand=value=>{const token=value.trim().split(/\s+/)[0].toLowerCase();return COMMANDS[token]||'chat';};
 
-  const personalCommand=async(value,target,signal)=>{
-    if(target.context.attachments?.length)throw new Error('Personal chat supports text only. Remove attachments or use private chat.');
-    const history=target.thread.messages.filter(m=>m!==target.message&&['user','assistant'].includes(m.role)&&(!m.state||m.state==='completed')).slice(-12).map(m=>({role:m.role,content:String(m.content).slice(0,4000)}));
-    const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
-      method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal,
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+personalKey},
-      body:JSON.stringify({model:'openrouter/free',provider:{max_price:{prompt:0,completion:0}},max_tokens:2048,stream:false,
-        messages:[{role:'system',content:'You are SAARTHI, a helpful personal AI assistant. Be accurate and clear. Do not claim to use tools, browse, execute tasks or access cloud memory.'},...history,{role:'user',content:value}]})
-    });
-    if(response.status===401||response.status===403)throw new Error('OpenRouter rejected your key. Open Personal chat to reconnect.');
-    if(response.status===429)throw new Error('Free model limit reached. Try again when the provider allows it.');
-    if(!response.ok)throw new Error('Free AI provider unavailable (HTTP '+response.status+'). Try again.');
-    const data=await response.json();
-    const reply=data?.choices?.[0]?.message?.content;
-    if(typeof reply!=='string'||!reply.trim())throw new Error('The free model returned no text. Try again.');
-    return {ok:true,reply,provider:'OpenRouter (personal free chat)',execution:'completed',intent:{name:'chat'},turn_id:target.turnId};
-  };
-
   const apiCommand=async(value,mode,target)=>{
     const controller=new AbortController();
     activeController=controller;
     const timeout=window.setTimeout(()=>controller.abort('deadline'),32000);
-    target.personal=Boolean(personalKey);
+    target.direct=!usePrivateChat;
     try{
-      if(target.personal)return await personalCommand(value,target,controller.signal);
-      const response=await fetch(apiUrl('/api/command'),{
+      if(target.direct&&target.context.attachments?.length)throw new Error('Direct chat supports text only. Remove attachments, or use optional cloud sign-in.');
+      const conversation=target.thread.messages.filter(m=>m!==target.message&&['user','assistant'].includes(m.role)&&(!m.state||m.state==='completed')).slice(-12).map(m=>({role:m.role,content:String(m.content).slice(0,4000)}));
+      const payload=target.direct?{message:value,conversation}:{
+        message:value,mode,assistant:'saarthi',conversation_id:target.thread.id,turn_id:target.turnId,engine:target.engine,context:target.context
+      };
+      const response=await fetch(apiUrl(target.direct?'/api/direct-chat':'/api/command'),{
         method:'POST',
         headers:{'Content-Type':'application/json'},
         signal:controller.signal,
         redirect:'error',
-        body:JSON.stringify({
-          message:value,
-          mode,
-          assistant:'saarthi',
-          conversation_id:target.thread.id,
-          turn_id:target.turnId,
-          engine:target.engine,
-          context:target.context
-        })
+        body:JSON.stringify(payload)
       });
       if(response.status===404||response.status===405){
         throw new Error('Chat is unavailable on this host. Export local history before moving to a configured SAARTHI deployment.');
       }
-      if(response.status===401){if(!$('#sessionDialog')?.open)$('#sessionDialog')?.showModal();throw new Error('Sign in, then check or retry this turn.');}
+      if(response.status===401)throw new Error('Cloud session expired. Select Direct chat and retry without signing in.');
       if(response.status===403)throw new Error('This deployment rejected the request origin.');
-      if(response.status===503)throw new Error('Private chat is temporarily unavailable. Choose Personal chat to continue without cloud storage.');
+      if(response.status===503)throw new Error('This service is temporarily unavailable. Select Direct chat and retry if cloud chat was selected.');
       if(response.status===429)throw new Error('Request limit reached. Wait and try again.');
       if(!response.ok)throw new Error('Chat request failed (HTTP '+response.status+'). Try again.');
       let result;
@@ -1070,10 +1047,10 @@ const SaarthiApp = (() => {
       return result;
     }catch(error){
       if(controller.signal.aborted){
-        if(target.personal&&controller.signal.reason==='cancel'){
+        if(target.direct&&controller.signal.reason==='cancel'){
           const error=new Error('This turn was cancelled.');error.execution='cancelled';error.terminal=true;throw error;
         }
-        throw new Error(controller.signal.reason==='cancel'?'Cancellation requested. Check the turn to confirm its server state.':'The connection timed out. Check this turn before sending it again.');
+        throw new Error(controller.signal.reason==='cancel'?'Cancellation requested. Check the turn to confirm its server state.':'The connection timed out. Try again.');
       }
       if(error instanceof TypeError)throw new Error('Could not reach this deployment. Check your connection and try again.');
       throw error;
@@ -1294,34 +1271,18 @@ const SaarthiApp = (() => {
     event.preventDefault();
     submit();
   });
-  $('#personalChat')?.addEventListener('click',()=>{
-    if(sendInFlight)return;
-    $('#personalChatStatus').textContent=personalKey?'Personal chat is connected for this tab.':'Enter your own OpenRouter key to use free AI without SAARTHI sign-in or cloud storage.';
-    $('#personalChatDialog')?.showModal();
-  });
-  $('#personalChatForm')?.addEventListener('submit',event=>{
-    event.preventDefault();
-    if(sendInFlight)return;
-    const field=$('#personalChatKey');
-    const key=field.value.trim();
-    if(!/^sk-or-v1-[a-fA-F0-9]{64}$/.test(key)){
-      $('#personalChatStatus').textContent='Enter a complete OpenRouter API key.';return;
-    }
-    personalKey=key;field.value='';
-    $('#personalChat').textContent='Personal chat · on';
-    $('#personalChatDialog').close();
-    setStatus('Personal chat selected · free models only');
+  const chooseDirect=()=>{
+    usePrivateChat=false;
+    $('#directChat').hidden=true;
     showComposerError('');
-    command?.focus();
-  });
-  $('#personalChatDisconnect')?.addEventListener('click',()=>{
-    if(sendInFlight)return;
-    personalKey='';$('#personalChatKey').value='';
-    $('#personalChat').textContent='Personal chat';
-    $('#personalChatDialog').close();setStatus('Private chat selected');
-  });
-  $('#personalChatClose')?.addEventListener('click',()=>{$('#personalChatKey').value='';$('#personalChatDialog').close();});
-  $('#personalChatDialog')?.addEventListener('close',()=>{$('#personalChatKey').value='';});
+    setStatus('Ready · direct chat');
+  };
+  const choosePrivate=()=>{
+    usePrivateChat=true;
+    $('#directChat').hidden=false;
+    setStatus('Cloud chat selected');
+  };
+  $('#directChat')?.addEventListener('click',()=>{if(!sendInFlight)chooseDirect();});
   $('#privateSignIn')?.addEventListener('click',async()=>{
     $('#sessionDialog')?.showModal();
     try{
@@ -1332,15 +1293,15 @@ const SaarthiApp = (() => {
       }
     }catch{showComposerError('Could not check owner setup. Check your connection.','sessionError');}
   });
-  window.addEventListener('saarthi-owner-signed-in',()=>setStatus('Signed in'));
-  window.addEventListener('saarthi-owner-signed-out',()=>setStatus('Sign in to continue'));
+  window.addEventListener('saarthi-owner-signed-in',choosePrivate);
+  window.addEventListener('saarthi-owner-signed-out',chooseDirect);
   $('#closeSessionDialog')?.addEventListener('click',()=>$('#sessionDialog')?.close());
   $('#cancelTurn')?.addEventListener('click',async()=>{
     const target=retryTarget;
     const controller=activeController;
     if(!target||!controller)return;
     controller.abort('cancel');
-    if(target.personal)return;
+    if(target.direct)return;
     try{
       const response=await fetch(apiUrl('/api/turns/'+target.turnId+'/cancel'),{
         method:'POST',redirect:'error',signal:AbortSignal.timeout(5000)
@@ -1372,12 +1333,11 @@ const SaarthiApp = (() => {
       });
       if(!response.ok)throw new Error(response.status===401?'Sign-in failed. Check the password.':'Private sign-in is unavailable on this deployment.');
       $('#sessionDialog').close();
-      setStatus('Signed in');
+      choosePrivate();
     }catch(error){showComposerError(error.message,'sessionError');}
     finally{password.value='';submitButton.disabled=false;}
   });
-  fetch(apiUrl('/api/session'),{redirect:'error',signal:AbortSignal.timeout(5000)})
-    .then(response=>{if(response.ok)setStatus('Signed in');}).catch(()=>{});
+  // Direct chat is the default, regardless of any existing cloud session.
   fetch(apiUrl('/api/health'),{redirect:'error',signal:AbortSignal.timeout(5000)}).then(response=>response.json())
     .then(data=>{const selector=$('#chatEngine');if(selector&&data.hermes?.enabled)selector.hidden=false;}).catch(()=>{});
   $('#voiceCommand')?.addEventListener('click',event=>{event.preventDefault();voice();});

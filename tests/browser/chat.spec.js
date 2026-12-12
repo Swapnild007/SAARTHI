@@ -17,6 +17,7 @@ async function start(page){
   await expect(page.locator('body')).not.toHaveClass(/splash-active/,{timeout:10000});
   const signIn=await page.request.post('/api/session/login',{data:{password:'browser-fixture-password-1234'}});
   expect(signIn.ok()).toBeTruthy();
+  await page.evaluate(()=>window.dispatchEvent(new Event('saarthi-owner-signed-in')));
   return errors;
 }
 
@@ -159,6 +160,7 @@ test('owner signs in through the dialog and remains signed in after reload',asyn
   await page.locator('#sessionForm button[type=submit]').click();
   await expect(page.locator('#sessionDialog')).not.toBeVisible();
   await page.reload();
+  await page.evaluate(()=>window.dispatchEvent(new Event('saarthi-owner-signed-in')));
   const status=await page.request.get('/api/session');
   expect(status.ok()).toBeTruthy();
   await input(page).fill('authenticated owner turn');
@@ -258,37 +260,23 @@ test('Send Enter and voice surface provider errors and release the composer',asy
   expect(errors).toEqual([]);
 });
 
-test('personal free chat bypasses unavailable private storage and retains local context',async({page})=>{
-  const errors=await start(page);
-  await page.context().clearCookies();
-  const key='sk-or-v1-'+'a'.repeat(64);
-  let serverCalls=0;
-  await page.route('**/api/command',route=>{serverCalls++;return route.fulfill({status:503,contentType:'application/json',body:'{}'});});
+test('direct chat opens without password, key or storage and passes browser context',async({page})=>{
+  await page.route('**/api/onboarding',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:false,stage:'connection_required'})}));
   const sent=[];
-  await page.route('https://openrouter.ai/api/v1/chat/completions',async route=>{
-    const request=route.request();
-    const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
-    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    sent.push(request.postDataJSON());
-    expect(request.headers().authorization).toBe('Bearer '+key);
-    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({choices:[{message:{content:'Personal reply '+sent.length}}]})});
+  await page.route('**/api/direct-chat',route=>{
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,reply:'Direct reply '+sent.length,execution:'completed',provider:'fixture'})});
   });
-  await page.getByRole('button',{name:'Personal chat',exact:true}).click();
-  await page.locator('#personalChatKey').fill(key);
-  await page.getByRole('button',{name:'Connect personal chat'}).click();
-  await input(page).fill('remember marker orange');
+  await page.goto('/');
+  await expect(page.locator('body')).not.toHaveClass(/splash-active/,{timeout:10000});
+  await expect(page.locator('#ownerWizard')).not.toBeVisible();
+  await expect(page.locator('#sessionDialog')).not.toBeVisible();
+  await input(page).fill('remember orange');
   await send(page).click();
-  await expect(replies(page).last()).toHaveText(/Personal reply 1/);
+  await expect(replies(page).last()).toContainText('Direct reply 1');
   await input(page).fill('recall marker');
   await send(page).click();
-  await expect(replies(page).last()).toHaveText(/Personal reply 2/);
-  expect(serverCalls).toBe(0);
-  expect(sent).toHaveLength(2);
-  expect(sent[0].model).toBe('openrouter/free');
-  expect(sent[0].provider.max_price).toEqual({prompt:0,completion:0});
-  expect(sent[1].messages.some(m=>m.content==='remember marker orange')).toBeTruthy();
-  expect(await page.evaluate(()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).not.toContain(key);
-  await page.reload();
-  await expect(page.getByRole('button',{name:'Personal chat',exact:true})).toBeVisible();
-  expect(errors).toEqual([]);
+  await expect(replies(page).last()).toContainText('Direct reply 2');
+  expect(sent[1].conversation).toContainEqual({role:'user',content:'remember orange'});
+  await expect(page.locator('#sessionDialog')).not.toBeVisible();
 });

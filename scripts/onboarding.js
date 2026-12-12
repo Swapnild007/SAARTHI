@@ -79,13 +79,7 @@
       element('wizardRepeatPassword').value='';
     }
   }));
-  request('/api/onboarding').then(status=>{
-    if(status.stage==='verify_owner'||status.stage==='connection_required'){
-      if(!wizard.open)wizard.showModal();
-      element('wizardStatus').textContent=status.message;
-      showStage(status.stage==='verify_owner'?'verify':'connection_required');
-    }
-  }).catch(()=>{});
+  // Cloud onboarding is opened only by the user; never interrupt ordinary chat.
   element('ownerSignOut').addEventListener('click',async()=>{
     try{
       await request('/api/session/logout',{});

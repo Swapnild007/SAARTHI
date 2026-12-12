@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import ClientDisconnect
 from .execution import run_turn
-from .deployment import SpendLimits, build_commit, hosted, setting, route_diagnostics, free_only_routes
+from .deployment import SpendLimits, build_commit, hosted, setting, route_diagnostics, free_only_routes, configured_routes
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from . import hermes_bridge
 from dataclasses import replace
@@ -56,7 +56,34 @@ _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     request.state.started_at = time.monotonic()
-    if request.url.path.startswith("/api/") and request.url.path not in {"/api/health", "/api/onboarding"}:
+    if request.url.path == "/api/direct-chat" and request.method == "POST":
+        # Public, text-only, free-model route. No access to owner data or tools.
+        # The provider's account-level free quotas remain the final bound.
+        if request.headers.get("origin") not in {None, str(request.base_url).rstrip("/")}:
+            return api_error(403, "origin_denied", "This origin is not permitted.")
+        if request.headers.get("content-type", "").split(";")[0].lower() != "application/json":
+            return api_error(415, "invalid_input", "Use JSON.")
+        now = time.monotonic()
+        bucket = _rate_buckets["direct-chat"]
+        while bucket and bucket[0] <= now - 60:
+            bucket.popleft()
+        if len(bucket) >= 12:
+            response = api_error(429, "rate_limited", "Free chat is busy. Try again shortly.")
+            response.headers["Retry-After"] = "60"
+            return response
+        bucket.append(now)
+        chunks, size = [], 0
+        try:
+            async with asyncio.timeout(3):
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > 96_000:
+                        return api_error(413, "request_too_large", "Text is too long.")
+                    chunks.append(chunk)
+        except (TimeoutError, ClientDisconnect):
+            return api_error(408, "request_interrupted", "The request was interrupted.")
+        request._body = b"".join(chunks)
+    elif request.url.path.startswith("/api/") and request.url.path not in {"/api/health", "/api/onboarding"}:
         scope = Scope.read()
         if scope is None or str(request.base_url).rstrip("/") != scope.origin:
             return api_error(503, "configuration_unavailable", "This deployment is not configured for private chat.")
@@ -195,6 +222,76 @@ def api_error(status: int, code: str, detail: str) -> JSONResponse:
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
     return api_error(422, "invalid_input", "Check the submitted fields and try again.")
+
+
+class DirectMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class DirectRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=12000)
+    conversation: list[DirectMessage] = Field(default_factory=list, max_length=12)
+
+
+async def direct_generate(payload: DirectRequest, route: dict[str, str]) -> dict:
+    # Fixed provider, free model and price limits; caller cannot choose URL,
+    # credentials, tools, plugins, or model. No database is used.
+    messages = [{"role": "system", "content":
+                 "You are SAARTHI, a helpful personal AI assistant. Be accurate, practical and clear. "
+                 "You cannot browse, use external tools, execute actions or access cloud memory in this mode. "
+                 "Do not claim to have done so."}]
+    messages.extend(item.model_dump() for item in payload.conversation)
+    messages.append({"role": "user", "content": payload.message})
+    body = {"model": "openrouter/free", "messages": messages, "max_tokens": 1024,
+            "provider": {"max_price": {"prompt": 0, "completion": 0}, "allow_fallbacks": True},
+            "usage": {"include": True}}
+    async with asyncio.timeout(23), httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
+        async with client.stream("POST", "https://openrouter.ai/api/v1/chat/completions",
+                                 headers={"Authorization": "Bearer " + route["key"],
+                                          "Accept": "application/json"}, json=body) as response:
+            if response.status_code == 429:
+                return failure("provider_rate_limited", "Free AI usage is temporarily limited. Try again later.")
+            if not response.is_success:
+                return failure("provider_unavailable", "The free AI provider is unavailable. Try again.")
+            chunks, size = [], 0
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > 1_000_000:
+                    raise ValueError("response too large")
+                chunks.append(chunk)
+    data = json.loads(b"".join(chunks))
+    if not isinstance(data, dict) or data.get("error"):
+        raise ValueError("invalid provider response")
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise ValueError("missing provider choice")
+    choice = choices[0]
+    message = choice.get("message")
+    if not isinstance(message, dict) or message.get("tool_calls") or message.get("function_call"):
+        raise ValueError("unsupported provider response")
+    reply = message.get("content")
+    if not isinstance(reply, str) or not reply.strip() or choice.get("finish_reason") in {"error", "content_filter"}:
+        raise ValueError("empty provider response")
+    usage = data.get("usage")
+    if isinstance(usage, dict) and usage.get("cost") is not None:
+        cost = Decimal(str(usage["cost"]))
+        if not cost.is_finite() or cost != 0:
+            raise ValueError("nonzero provider cost")
+    return {"ok": True, "reply": reply.strip(), "execution": "completed",
+            "provider": "OpenRouter free", "intent": {"name": "chat"},
+            "verification": {"verified": False}}
+
+
+@app.post("/api/direct-chat")
+async def direct_chat(payload: DirectRequest):
+    routes = configured_routes()
+    if not free_only_routes(routes):
+        return failure("provider_unconfigured", "The server's free AI provider is not configured.")
+    try:
+        return await direct_generate(payload, routes[0])
+    except (TimeoutError, httpx.HTTPError, ValueError, TypeError, InvalidOperation):
+        return failure("provider_unavailable", "The free AI provider did not respond. Try again.")
 
 
 class LoginRequest(BaseModel):
@@ -350,6 +447,7 @@ async def health():
         "commit": (scope.commit or build_commit()) if scope else build_commit(),
         "python": platform.python_version(),
         "provider_configured": engine.cloud.configured,
+        "direct_chat_configured": free_only_routes(configured_routes()),
         "provider_configuration": provider_configuration,
         "persistence": store_status(store),
         "rag": __rag_status(),
