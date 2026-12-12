@@ -8,7 +8,7 @@ function intent(value){
  const direct=text.match(/^\/(calc|find|plans|context|help)(?:\s+([\s\S]*))?$/u);if(direct)return {kind:direct[1],arg:direct[2]||"",rule:"explicit command"};
  const calc=text.match(/^(?:calculate|compute|what is|किती आहे|गणना करा|हिसाब करो)\s+(.+)$/u);
  if(calc){const expr=calc[1].replace(/\b(?:times|multiplied by)\b/g,"*").replace(/\bdivided by\b/g,"/").replace(/\bplus\b/g,"+").replace(/\bminus\b/g,"-").replace(/[×÷−]/g,c=>({"×":"*","÷":"/","−":"-"})[c]);if(/^[0-9.()+*/%\-\s]+$/.test(expr)&&/[+*/%\-]/.test(expr))return {kind:"calc",arg:expr,rule:"arithmetic phrase"}}
- const find=text.match(/^(?:find|search)\s+(?:my|local|saved)\s+(?:notes|knowledge|records|projects|memories)(?:\s+(?:for|about|on))?\s+(.+)$/u);
+ const find=text.match(/^(?:find|search)\s+(?:my\s+saved|my|local|saved)\s+(?:notes|knowledge|records|projects|memories)(?:\s+(?:for|about|on))?\s+(.+)$/u);
  if(find)return {kind:"find",arg:find[1],rule:"explicit local search"};
  if(/^(?:show (?:me )?my (?:plans|plan progress)|how are my plans going|माझ्या योजना दाखवा|मेरी योजनाएं दिखाओ)$/u.test(text))return {kind:"plans",arg:"",rule:"local plan query"};
  if(/^(?:show (?:me )?my (?:local context|saved context)|what do you remember about me)$/u.test(text))return {kind:"context",arg:"",rule:"local context query"};
