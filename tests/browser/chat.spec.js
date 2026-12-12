@@ -257,3 +257,38 @@ test('Send Enter and voice surface provider errors and release the composer',asy
   await expect(replies(page)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('personal free chat bypasses unavailable private storage and retains local context',async({page})=>{
+  const errors=await start(page);
+  await page.context().clearCookies();
+  const key='sk-or-v1-'+'a'.repeat(64);
+  let serverCalls=0;
+  await page.route('**/api/command',route=>{serverCalls++;return route.fulfill({status:503,contentType:'application/json',body:'{}'});});
+  const sent=[];
+  await page.route('https://openrouter.ai/api/v1/chat/completions',async route=>{
+    const request=route.request();
+    const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
+    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    sent.push(request.postDataJSON());
+    expect(request.headers().authorization).toBe('Bearer '+key);
+    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({choices:[{message:{content:'Personal reply '+sent.length}}]})});
+  });
+  await page.getByRole('button',{name:'Personal chat',exact:true}).click();
+  await page.locator('#personalChatKey').fill(key);
+  await page.getByRole('button',{name:'Connect personal chat'}).click();
+  await input(page).fill('remember marker orange');
+  await send(page).click();
+  await expect(replies(page).last()).toHaveText(/Personal reply 1/);
+  await input(page).fill('recall marker');
+  await send(page).click();
+  await expect(replies(page).last()).toHaveText(/Personal reply 2/);
+  expect(serverCalls).toBe(0);
+  expect(sent).toHaveLength(2);
+  expect(sent[0].model).toBe('openrouter/free');
+  expect(sent[0].provider.max_price).toEqual({prompt:0,completion:0});
+  expect(sent[1].messages.some(m=>m.content==='remember marker orange')).toBeTruthy();
+  expect(await page.evaluate(()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).not.toContain(key);
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Personal chat',exact:true})).toBeVisible();
+  expect(errors).toEqual([]);
+});

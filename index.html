@@ -134,10 +134,24 @@
   </form>
   <div class="conversation-actions">
     <select id="chatEngine" aria-label="Chat engine" hidden><option value="default">SAARTHI</option><option value="hermes">Hermes</option></select>
+    <button id="personalChat" type="button">Personal chat</button>
     <button id="privateSignIn" type="button">Private sign-in</button>
     <button id="cancelTurn" type="button" hidden>Cancel</button>
     <button id="retryTurn" type="button" hidden>Check or retry turn</button>
   </div>
+  <dialog id="personalChatDialog" aria-labelledby="personalChatTitle">
+    <form id="personalChatForm">
+      <h2 id="personalChatTitle">Personal chat</h2>
+      <p id="personalChatStatus" role="status">Chat without cloud storage or SAARTHI sign-in.</p>
+      <p>Uses your own OpenRouter key directly in this tab. Free models only. Text and local history; cloud history, tools and attachments are unavailable in this mode. The key is not saved and is forgotten on refresh.</p>
+      <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Open OpenRouter keys</a>
+      <label for="personalChatKey">OpenRouter API key</label>
+      <input id="personalChatKey" type="password" autocomplete="off" spellcheck="false" required maxlength="100">
+      <button type="submit">Connect personal chat</button>
+      <button id="personalChatDisconnect" type="button">Use private chat instead</button>
+      <button id="personalChatClose" type="button">Close</button>
+    </form>
+  </dialog>
   <dialog id="sessionDialog">
     <form id="sessionForm">
       <label for="ownerPassword">Your SAARTHI owner password</label>
@@ -186,5 +200,5 @@
 <div class="menu-picker" id="menuPicker" hidden aria-label="Saarthi menu"></div>
 <div class="assistant-picker" id="assistantPicker" hidden aria-label="Saarthi assistants"></div>
 <div class="control-picker" id="controlPicker" hidden aria-label="Saarthi controls"></div>
-</main></div><script src="./scripts/app.js?v=production-recovery-1" defer></script><script src="./scripts/onboarding.js?v=mobile-setup-1" defer></script><script src="./scripts/boot.js?v=20261005-22" defer></script>
+</main></div><script src="./scripts/app.js?v=personal-chat-1" defer></script><script src="./scripts/onboarding.js?v=mobile-setup-1" defer></script><script src="./scripts/boot.js?v=20261005-22" defer></script>
 </body></html>
