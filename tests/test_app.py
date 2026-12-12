@@ -54,3 +54,13 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ,{"OPENROUTER_API_KEY":"sk-or-v1-"+"a"*64},clear=True),patch.object(app.httpx,"AsyncClient",return_value=Client()):
             r=self.client.post("/api/chat",json={"message":"hello"})
             self.assertEqual(r.json(),{"ok":True,"reply":"Hello from fixture"})
+
+    def test_research_endpoint_and_evidence(self):
+        from unittest.mock import AsyncMock
+        sources=[{"title":"Test","extract":"Reference excerpt","url":"https://en.wikipedia.org/wiki/Test"}]
+        with patch.object(app,"lookup_sources",new=AsyncMock(return_value=sources)):
+            r=self.client.post("/api/research",json={"query":"Test"})
+            self.assertEqual(r.json()["sources"],sources)
+        body=app.request_body(app.Chat(message="Test",mode="Research"),sources)
+        self.assertIn("Reference excerpt",str(body))
+        self.assertEqual(body["model"],"openrouter/free")
