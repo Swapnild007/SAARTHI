@@ -66,6 +66,35 @@ try:
             expect(page.locator("#intro")).not_to_be_visible(timeout=5000)
             page.evaluate("nav('Code')")
             expect(page.locator("#codeEditor")).to_have_value("print(123)")
+            page.evaluate("nav('Settings')")
+            page.locator("#languagePref").select_option("mr")
+            page.locator("#tonePref").select_option("professional")
+            page.locator("#motionPref").select_option("off")
+            assert page.locator("html").get_attribute("data-motion")=="off"
+            page.evaluate("nav('Chat')")
+            calls=[]
+            page.on("request",lambda r:calls.append(r.url) if r.url.endswith("/api/chat") else None)
+            page.locator("#prompt").fill("/calc 12*(5+3)")
+            page.locator("#send").click()
+            expect(page.locator(".message.assistant")).to_contain_text("96")
+            expect(page.locator(".local-origin")).to_contain_text("NO AI REQUEST")
+            assert not calls,calls
+            page.locator("#quickCommand").click()
+            expect(page.locator("#commandDialog")).to_be_visible()
+            page.locator("#commandSearch").fill("Calculator")
+            expect(page.locator("#commandResults button")).to_have_count(1)
+            page.locator("#closeCommand").click()
+            page.evaluate("nav('Chat')")
+            page.locator("#prompt").fill("/find Edited")
+            page.locator("#send").click()
+            expect(page.locator(".message.assistant")).to_contain_text("Edited memory")
+            assert not calls,calls
+            page.reload()
+            expect(page.locator("#intro")).not_to_be_visible(timeout=5000)
+            page.evaluate("nav('Settings')")
+            expect(page.locator("#languagePref")).to_have_value("mr")
+            assert page.evaluate("window.SaarthiBrain.calculate('2+3*4')")=="14"
+            assert "Respond in natural Marathi" in page.evaluate("window.SaarthiBrain.prepare('test').message")
             assert not errors,errors
             context.close()
         browser.close()

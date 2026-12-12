@@ -13,3 +13,6 @@ Vercel FastAPI root entrypoint. No database, no sign-in, no user API key prompt.
 
 ## Tests
 python -m unittest discover -s tests -v; node --check assets/app.js.
+
+## Frontend phase 3
+Self-hosted OFL Cormorant Garamond and Manrope, adjustable motion and reading size, local command centre, offline arithmetic and local search/plan/context commands, language and response style preferences and browser speech synthesis. No API or backend source changes. The local engine is deterministic, not a trained model. Language preferences are passed in the existing chat message. Local commands are excluded from automatic AI conversation context. Browser voices may use device or browser services. License files are in assets/fonts.
