@@ -16,3 +16,6 @@ python -m unittest discover -s tests -v; node --check assets/app.js.
 
 ## Frontend phase 3
 Self-hosted OFL Cormorant Garamond and Manrope, adjustable motion and reading size, local command centre, offline arithmetic and local search/plan/context commands, language and response style preferences and browser speech synthesis. No API or backend source changes. The local engine is deterministic, not a trained model. Language preferences are passed in the existing chat message. Local commands are excluded from automatic AI conversation context. Browser voices may use device or browser services. License files are in assets/fonts.
+
+## Cognitive foundation
+BODH is a narrow rule-based intent recognizer, not a trained model. SMRITI indexes local memories, plans, projects and user-authored facts with lexical retrieval and visible relationship evidence. Knowledge records are not verified facts or automatically uploaded. No backend/API changes.

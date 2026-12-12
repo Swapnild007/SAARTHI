@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");const E=require("../assets/cognition.js");
+assert.deepEqual(E.intent("What is 18 times 7?"),{kind:"calc",arg:"18 * 7",rule:"arithmetic phrase"});
+assert.equal(E.intent("Calculate my retirement savings").kind,"conversation");
+assert.equal(E.intent("Show me my plans").kind,"plans");
+assert.equal(E.intent("माझ्या योजना दाखवा").kind,"plans");
+assert.equal(E.intent("Find my saved notes about automation").arg,"automation");
+assert.equal(E.intent("Search the internet for automation").kind,"conversation");
+const records=E.index({memories:[{id:1,category:"automation roadmap",text:"learn workflows"}],projects:[{id:2,name:"automation workflows",note:"roadmap"}],facts:[{id:3,subject:"SAARTHI",relation:"uses",object:"automation",evidence:"my assertion"}]});
+assert.equal(E.retrieve(records,"automation","Fact").length,1);
+assert.equal(E.retrieve(records,"nonsense","").length,0);
+assert.equal(E.related(records[0],records).some(x=>x.id==="p:2"),true);
+assert.equal(E.index({}).length,0);
+console.log("Cognitive rules, retrieval and relationships passed");
