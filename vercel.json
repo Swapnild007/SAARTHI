@@ -1,13 +1,1 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "build": {
-    "env": {
-      "PYTHON_VERSION": "3.14"
-    }
-  },
-  "functions": {
-    "backend/app.py": {
-      "maxDuration": 30
-    }
-  }
-}
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"app.py":{"maxDuration":30}}}

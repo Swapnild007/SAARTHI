@@ -1,0 +1,21 @@
+# SAARTHI — Krishna-inspired clean foundation
+
+Original product name. Fresh source tree; no old application modules, database or account setup. The design follows the approved peacock-blue, emerald, gold and Krishna-inspired vision, using original vector artwork for this initial implementation. Mobile-first, same-origin frontend and API.
+
+## Start
+Python 3.12, install requirements.txt, set OPENROUTER_API_KEY in the server environment (never in source or browser), run uvicorn app:app --reload. On existing preview the server may use the legacy scope-specific free-route secret solely for compatibility. Do not enable paid billing or top-ups. Requests explicitly specify the free router and zero price limits.
+
+## Functional scope
+Real server-side conversational API; chat, planning, research reasoning (not live web), code assistance (not execution), local conversations, explicit memories, project notes, copy/export/clear, responsive navigation. No fabricated answers or cloud tools. A configured key is not proof of successful inference. Local data stays in the browser except message context and opted-in saved memories sent to the provider; notes are sent only if you choose Discuss with AI.
+
+## Deployment and limits
+Vercel FastAPI root entrypoint. No database, no sign-in, no user API key prompt. Public text-only endpoint can consume shared free quota; in-process throttling is not a durable quota. No private owner data accessible through the API. External free availability is not guaranteed. Do not promote before browser and live provider checks.
+
+## Tests
+python -m unittest discover -s tests -v; node --check assets/app.js.
+
+## Frontend phase 3
+Self-hosted OFL Cormorant Garamond and Manrope, adjustable motion and reading size, local command centre, offline arithmetic and local search/plan/context commands, language and response style preferences and browser speech synthesis. No API or backend source changes. The local engine is deterministic, not a trained model. Language preferences are passed in the existing chat message. Local commands are excluded from automatic AI conversation context. Browser voices may use device or browser services. License files are in assets/fonts.
+
+## Cognitive foundation
+BODH is a narrow rule-based intent recognizer, not a trained model. SMRITI indexes local memories, plans, projects and user-authored facts with lexical retrieval and visible relationship evidence. Knowledge records are not verified facts or automatically uploaded. No backend/API changes.
