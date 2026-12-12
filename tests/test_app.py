@@ -12,7 +12,10 @@ class Tests(unittest.TestCase):
         r=self.client.get("/")
         self.assertEqual(r.status_code,200)
         self.assertIn("Think clearly",r.text)
-        self.assertEqual(self.client.get("/assets/krishna.svg").status_code,200)
+        self.assertEqual(self.client.get("/assets/krishna.webp").status_code,200)
+        self.assertIn('id="intro"',r.text)
+        self.assertIn('id="bottomNav"',r.text)
+        self.assertEqual(self.client.get("/assets/intro.js").status_code,200)
     def test_health_without_database(self):
         with patch.dict(os.environ,{"OPENROUTER_API_KEY":"sk-or-v1-"+"a"*64},clear=True):
             r=self.client.get("/api/health").json()
