@@ -1,0 +1,105 @@
+/* Product UX acceptance revision */
+@font-face{font-family:"Saarthi Devanagari";src:url('/assets/fonts/noto-devanagari.ttf') format('truetype');font-weight:100 900;font-display:swap;unicode-range:U+0900-097F,U+A8E0-A8FF,U+1CD0-1CFF,U+200C-200D}
+body,button,input,textarea,select{font-family:"Saarthi Devanagari","Saarthi UI",system-ui,sans-serif}
+[lang="mr"],[lang="hi"],[lang="sa"]{font-family:"Saarthi Devanagari","Saarthi UI",sans-serif;letter-spacing:normal}
+.hero-signature>span:last-child{letter-spacing:normal}
+#nav{max-height:none;flex:0 0 auto;min-height:0;overflow:visible}
+aside{overflow-y:auto;gap:7px}aside nav button{min-height:37px}
+aside footer{margin-top:auto}#history{min-height:48px;flex:1 1 100px}
+#main[data-view="home"] .home{padding-top:clamp(10px,2dvh,26px);padding-bottom:16px;justify-content:center}
+.hero{min-height:clamp(350px,calc(100dvh - 290px),590px)}
+.hero-copy{padding:clamp(22px,4vw,60px);min-height:inherit}
+.hero-signature{margin-bottom:clamp(12px,3dvh,28px)}
+.hero h1{font-size:clamp(49px,6vw,85px);margin:12px 0 16px}
+.hero-copy .flute{margin:16px 0 10px}
+.hero .sub{max-width:340px}
+#homeComposer{margin:-22px auto 0}
+#connectionNotice{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 auto 8px;padding:8px 12px;max-width:850px;background:#102a39;color:#c9d5d5;border:1px solid #a4895255;border-radius:9px;font-size:11px;line-height:1.4}
+#connectionSettings{padding:5px 9px;min-height:34px;color:#f5dfad;background:none;border-color:#a4895266;font-size:11px;flex:none}
+#homeComposer #connectionNotice{margin-top:0}
+#homeComposer #composerWrap>small{margin-top:5px}
+.chat-welcome{display:flex;flex-direction:column;align-items:center;text-align:center;margin:clamp(22px,6dvh,62px) 0 18px}
+.chat-welcome img{width:78px;height:78px;object-fit:contain;padding:16px;border-radius:50%;border:1px solid #c89b4670;background:radial-gradient(circle,#2d5052,#0b2534 70%);box-shadow:0 0 35px #c89b4626}
+.chat-welcome h3{font:600 clamp(31px,4vw,48px)/1.12 "Saarthi Display","Saarthi Devanagari",Georgia,serif;color:#f5dfad;margin:16px 0 8px}
+.chat-welcome p{font-size:14px;color:#bed0d1;margin:0;max-width:390px;line-height:1.55}
+#suggestions{justify-content:center;margin:18px 0 8px}
+#suggestions button{min-height:44px;border-color:#a489525c;background:linear-gradient(145deg,#183644,#0e2735);color:#e5e8df;padding:9px 14px}
+#suggestions:empty{display:none}
+#messages{gap:19px;padding-top:18px}
+.message.assistant{padding:12px 0 22px;line-height:1.7}
+.message.assistant:before,.message.assistant:after{display:none!important;content:none!important}
+.assistant-author{display:flex;align-items:center;gap:9px;margin:0 0 13px;color:#f0d5a1;font-size:12px;letter-spacing:.12em}
+.assistant-author img{width:34px;height:34px;padding:6px;border:1px solid #c89b466b;border-radius:50%;background:#193845}
+.assistant-author span{font-size:10px;letter-spacing:0;font-weight:400;color:#a6bdc1;margin-left:auto}
+.message.assistant .rich-answer{padding:0 0 0 43px}
+.message.assistant .answer-actions,.message.assistant .local-origin,.message.assistant .source-list{margin-left:43px}
+.answer-actions button{min-height:44px}
+.workspace .studio-head,.knowledge-header{min-height:145px}
+#code .studio-head{min-height:112px;padding-block:16px;margin-bottom:15px;background:linear-gradient(110deg,#153348,#081c2a 82%)}
+#code .studio-head h2{font-size:39px}
+#code .studio-head:before{opacity:.19}
+#code .code-panel{margin-top:0}
+#research .studio-head{background:radial-gradient(ellipse at 85% 20%,#3e6c795e,transparent 57%),linear-gradient(110deg,#102e40,#0a2130)}
+#planning .studio-head{background:radial-gradient(ellipse at 88% 22%,#976c3849,transparent 56%),linear-gradient(110deg,#142f40,#0a2130)}
+#memory .studio-head,#knowledge .knowledge-header{background:radial-gradient(ellipse at 85% 15%,#415d8b55,transparent 57%),linear-gradient(110deg,#112e40,#0a2130)}
+#workspace .studio-head{background:radial-gradient(ellipse at 85% 20%,#42796844,transparent 55%),linear-gradient(110deg,#102e40,#0a2130)}
+#settings .studio-head{min-height:112px;padding-block:18px}
+#settings .studio-head h2{font-size:39px}
+#introCustomArtwork{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center top;z-index:-1;mask-image:linear-gradient(#000 50%,transparent 98%);pointer-events:none}
+html[data-custom-art="true"] #intro .intro-art{background-image:radial-gradient(ellipse at 50% 20%,#a77b343c,transparent 65%)}
+html[data-custom-art="true"] .hero .art img{object-fit:contain;object-position:center;mask-image:linear-gradient(#000 70%,transparent 100%)}
+html[data-custom-art="true"] .hero .art-sheen{opacity:.08}
+html[data-custom-art="true"] .celestial-ring{opacity:.28}
+@media(min-width:721px) and (max-height:850px){#main[data-view="home"] .hero{min-height:clamp(300px,calc(100dvh - 360px),500px)}#main[data-view="home"] .hero h1{font-size:clamp(46px,5.5vw,76px)}}
+@media(max-width:720px){
+ aside{overflow-y:auto}#nav{flex:0 0 auto;max-height:none;overflow:visible}aside nav button{min-height:36px}
+ #main[data-view="home"] .home{justify-content:flex-start;padding:9px 10px 16px}
+ .hero{min-height:0;padding-bottom:24px}.hero .art{height:clamp(170px,28dvh,300px)}
+ .hero-copy{min-height:0;padding:0 14px 8px;margin-top:-25px}
+ .hero-signature{margin-bottom:8px}.hero h1{font-size:clamp(40px,11vw,58px);margin:9px 0 10px}
+ .hero .sub{font-size:12px;line-height:1.5}.hero-copy .hero-tagline{margin:7px 0 0}
+ #homeComposer{margin:-16px auto 0;width:calc(100% - 10px)}
+ #connectionNotice{font-size:10px;padding:6px 8px;margin-bottom:6px}
+ #connectionSettings{min-height:30px;padding:4px 7px}
+ #conversation{padding-top:15px}
+ .message.assistant .rich-answer{padding-left:0}.message.assistant .answer-actions,.message.assistant .local-origin,.message.assistant .source-list{margin-left:0}
+ .assistant-author{margin-bottom:9px}.assistant-author img{width:29px;height:29px}
+ .workspace .studio-head,.knowledge-header{min-height:125px}
+ #code .studio-head,#settings .studio-head{min-height:100px}
+ #code .studio-head h2,#settings .studio-head h2{font-size:34px}
+}
+@media(max-width:720px) and (max-height:730px){.hero .art{height:clamp(140px,23dvh,180px)}.hero-copy .hero-tagline{display:none}.hero h1{font-size:40px}.hero-copy .sub{font-size:11px}.hero{padding-bottom:19px}}
+
+/* Conversation-first layout: one identity, one status, one composer. */
+#status{cursor:pointer;min-height:36px;max-width:180px;background:transparent;border:1px solid transparent;border-radius:9px;padding:5px 8px;font:inherit;font-size:11px;color:#b5c5c9}
+#status:hover,#status:focus-visible{border-color:#c89b4670;color:#f5dfad}
+#conversation[data-empty="true"] .conversation-head{display:none}
+#conversation[data-empty="true"]:not([hidden]){display:flex;flex-direction:column;justify-content:center;min-height:0;padding-top:18px;padding-bottom:10px}
+#conversation[data-empty="true"] .chat-welcome{margin:12px 0 10px}
+.chat-presence{position:relative;width:clamp(128px,19dvh,200px);aspect-ratio:1;isolation:isolate;border-radius:50%;display:grid;place-items:center}
+.chat-presence:before{content:"";position:absolute;inset:-20%;background:url('/assets/celestial-ring.svg') center/contain no-repeat;opacity:.7;z-index:-1;filter:drop-shadow(0 0 13px #d8a04c88)}
+.chat-presence img{width:100%;height:100%;padding:0;object-fit:cover;border-radius:50%;border:1px solid #c89b46a0;box-shadow:0 0 45px #c89b4626;background:#0b2534;mask-image:radial-gradient(circle,#000 58%,#000d 68%,transparent 74%)}
+.chat-presence span{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 25px #071823;pointer-events:none}
+.chat-welcome h2{font:600 clamp(34px,5vw,55px)/1.1 "Saarthi Display","Saarthi Devanagari",Georgia,serif;color:#f5dfad;margin:18px 0 5px}
+.chat-welcome p{color:#b7c9ca;font-size:14px;letter-spacing:.035em}
+#conversation[data-empty="true"] #messages{display:none}
+#conversation[data-empty="true"] #suggestions{margin:8px 0 12px;gap:8px;display:flex;flex-wrap:wrap;justify-content:center}
+#suggestions button{min-height:44px;background:#122f3b;border-color:#a4895240;border-radius:12px;font-size:12px}
+#composer,#homeComposer #composer{grid-template-rows:minmax(48px,auto) 48px;padding:10px 12px 8px}
+#prompt{grid-row:1;min-height:48px;padding:9px 2px}
+#composerCommand,#senseAttach,#voice,#send,#stop{grid-row:2}
+#composerWrap>small{margin-top:5px}
+@media(max-width:720px){
+#status{max-width:111px;white-space:normal;line-height:1.2;font-size:10px;text-align:left;padding:4px}
+#conversation[data-empty="true"]{padding:14px 12px 8px}
+#conversation[data-empty="true"] .chat-welcome{margin:8px 0 6px}
+.chat-welcome h2{font-size:38px;margin:14px 0 5px}
+.chat-welcome p{font-size:12px}
+#composer,#homeComposer #composer{grid-template-rows:minmax(44px,auto) 48px;padding:8px 8px 5px}
+#prompt{min-height:44px;padding:7px 2px}
+#suggestions button{font-size:12px;padding:7px 11px}
+}
+@media(max-width:720px) and (max-height:720px){.chat-presence{width:112px}.chat-welcome h2{font-size:32px}.chat-welcome p{font-size:11px}#conversation[data-empty="true"] .chat-welcome{margin:4px 0 2px}}
+html[data-motion="cinematic"] .chat-presence:before{animation:identity-orbit 90s linear infinite}
+@media(prefers-reduced-motion:reduce){.chat-presence:before{animation:none!important}}
+html[data-motion="off"] .chat-presence:before,html[data-motion="subtle"] .chat-presence:before{animation:none!important}

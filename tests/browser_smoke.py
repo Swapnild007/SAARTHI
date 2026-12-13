@@ -28,9 +28,18 @@ try:
             expect(page.locator("#homeComposer #prompt")).to_be_visible()
             expect(page.locator(".hero-signature")).to_be_visible()
             expect(page.locator(".celestial-ring")).to_have_count(1)
-            expect(page.locator("#composerRuntime")).to_be_visible()
+            expect(page.locator("#status")).to_be_visible()
+            expect(page.locator("#composerRuntime")).to_have_count(0)
+            expect(page.locator("#connectionNotice")).to_have_count(0)
+            page.evaluate("document.fonts.ready")
+            assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
+            assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
+            assert page.locator("#nav").evaluate("(e)=>e.scrollHeight <= e.clientHeight+1")
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
             assert page.locator("#homeComposer #composer").evaluate("(e)=>getComputedStyle(e).display")=="grid"
+            for control in ["#composerCommand","#senseAttach","#send"]:
+                assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().width")>=48,control
+                assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().height")>=48,control
             assert page.locator(".art img").evaluate("(img)=>img.complete&&img.naturalWidth>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#capabilities")).to_have_count(0)
@@ -48,6 +57,18 @@ try:
                 raise AssertionError("Portrait animation did not advance")
             page.emulate_media(reduced_motion="reduce")
             expect(page.locator("#home h1")).to_contain_text("Clarity begins")
+            for screen in ["Memory","Research","Planning","Code","Workspace","Knowledge","Settings"]:
+                page.evaluate("(name)=>nav(name)",screen)
+                head=page.locator("section.workspace:not([hidden])").locator(".studio-head,.knowledge-header")
+                expect(head).to_be_visible()
+                assert head.evaluate("(e)=>getComputedStyle(e).borderTopStyle")=="solid"
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
+            page.evaluate("nav('Chat')")
+            expect(page.locator("#chatWelcome")).to_be_visible()
+            expect(page.locator(".conversation-head")).not_to_be_visible()
+            expect(page.locator("#suggestions button")).to_have_count(2)
+            assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
+            page.evaluate("nav('Home')")
             if viewport["width"] < 721:
                 page.locator("#menu").click()
                 expect(page.locator("#sidebar")).to_have_class("open")
@@ -64,10 +85,18 @@ try:
             expect(page.locator("#sensePreview")).to_contain_text("Local evidence")
             page.locator("#senseInsert").click()
             expect(page.locator("#prompt")).to_have_value(__import__("re").compile("Local evidence"))
+            page.locator("#prompt").fill("draft survives refresh")
+            page.reload()
+            expect(page.locator("#intro")).not_to_be_visible()
+            expect(page.locator("#prompt")).to_have_value("draft survives refresh")
             page.locator("#prompt").fill("Hello SAARTHI")
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
+            expect(page.locator(".assistant-author")).to_contain_text("SAARTHI")
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
+            assert page.locator("#chatComposer").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.locator("#jumpLatest")).to_have_count(1)
             page.locator("#threadActions").click()
             page.locator("#renameThread").fill("Renamed conversation")
             page.get_by_role("button",name="Save title").click()
@@ -112,6 +141,12 @@ try:
             page.evaluate("nav('Code')")
             expect(page.locator("#codeEditor")).to_have_value("print(123)")
             page.evaluate("nav('Settings')")
+            page.locator("#artworkFile").set_input_files({"name":"art.png","mimeType":"image/png","buffer":__import__("base64").b64decode("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAALUlEQVR4nGM8MduNgZaAiaamj1owasGoBaMWjFowasGoBaMWjFowasGoBVQEAK+rAengZsDtAAAAAElFTkSuQmCC")})
+            expect(page.locator("#artworkStatus")).to_contain_text("Personal artwork saved")
+            assert page.locator("html").get_attribute("data-custom-art")=="true"
+            assert page.locator("#chatArtwork").get_attribute("src").startswith("data:image/png;")
+            page.locator("#resetArtwork").click()
+            assert page.locator("html").get_attribute("data-custom-art") is None
             page.locator("#senseCheck").click()
             expect(page.locator("#senseDiagnostics")).to_contain_text("Backend")
             expect(page.locator("#senseDiagnostics")).to_contain_text("AI provider")
