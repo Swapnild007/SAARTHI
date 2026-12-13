@@ -26,6 +26,11 @@ try:
             page.locator("#introNext").click()
             expect(page.locator("#intro")).not_to_be_visible()
             expect(page.locator("#homeComposer #prompt")).to_be_visible()
+            expect(page.locator(".hero-signature")).to_be_visible()
+            expect(page.locator(".celestial-ring")).to_have_count(1)
+            expect(page.locator("#composerRuntime")).to_be_visible()
+            assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
+            assert page.locator("#homeComposer #composer").evaluate("(e)=>getComputedStyle(e).display")=="grid"
             assert page.locator(".art img").evaluate("(img)=>img.complete&&img.naturalWidth>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#capabilities")).to_have_count(0)
