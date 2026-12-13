@@ -31,3 +31,6 @@ The home is a single layered Krishna-inspired editorial stage, with an original 
 
 ## Viśvarūpa visual system
 All existing AI screens share the midnight blue, antique gold and luminous ivory design system. Each workspace has a distinct purpose-led cinematic header, consistent controls, surfaces and accessible focus states. The supplied reference picture is not yet embedded; the original local portrait and celestial geometry remain in use. No new network dependencies, new navigation items or backend changes. Browser smoke tests cover the shared theme on all seven secondary workspaces.
+
+## UX reference refinement
+See [design reference register](docs/design-reference-register.md). The conversation composer stays reachable while reading, primary composer buttons use 48 CSS pixel touch targets, and the scene transitions respect motion settings. A jump-to-latest-message control appears when needed. No additional runtime dependencies.

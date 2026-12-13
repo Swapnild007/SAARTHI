@@ -31,6 +31,9 @@ try:
             expect(page.locator("#composerRuntime")).to_be_visible()
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
             assert page.locator("#homeComposer #composer").evaluate("(e)=>getComputedStyle(e).display")=="grid"
+            for control in ["#composerCommand","#senseAttach","#send"]:
+                assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().width")>=48,control
+                assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().height")>=48,control
             assert page.locator(".art img").evaluate("(img)=>img.complete&&img.naturalWidth>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#capabilities")).to_have_count(0)
@@ -75,6 +78,9 @@ try:
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
+            assert page.locator("#chatComposer").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.locator("#jumpLatest")).to_have_count(1)
             page.locator("#threadActions").click()
             page.locator("#renameThread").fill("Renamed conversation")
             page.get_by_role("button",name="Save title").click()

@@ -1,0 +1,38 @@
+/* Design reference refinement. Original code; no third-party UI runtime. */
+:root{--ease-scene:cubic-bezier(.22,.75,.25,1);--ease-feedback:cubic-bezier(.2,.8,.2,1);--hit:48px}
+#composer,#homeComposer #composer{grid-template-columns:var(--hit) var(--hit) minmax(0,1fr) var(--hit) 52px;grid-template-rows:auto minmax(58px,auto) var(--hit);gap:0 6px}
+#composerCommand,#senseAttach,#voice,#send,#stop{width:var(--hit);height:var(--hit);min-height:var(--hit);min-width:var(--hit)}
+#prompt{overflow-y:auto;resize:vertical;max-height:min(180px,28dvh)}
+@supports(field-sizing:content){#prompt{field-sizing:content;resize:none}}
+#composer button{transition:background-color .16s,border-color .16s,transform .16s var(--ease-feedback)}
+#composer button:active{transform:scale(.94)}
+main[data-view="conversation"] #chatComposer{position:sticky;bottom:0;z-index:4;margin-top:auto}
+main[data-view="conversation"] #composerWrap{position:relative;bottom:auto;background:linear-gradient(transparent,#071823 30%)}
+#messages{min-width:0}
+#messages .message{scroll-margin-bottom:200px}
+#messages .rich-answer pre{overflow-x:auto;overscroll-behavior-x:contain}
+#messages .rich-answer{min-width:0;overflow-wrap:anywhere}
+#composerRuntime{max-width:60%;overflow-wrap:anywhere}
+#jumpLatest{position:fixed;bottom:190px;right:max(22px,calc((100vw - 1200px)/2));z-index:5;min-height:48px;border-radius:24px;padding:0 16px;background:#163241;border:1px solid #c89b46;color:#f5dfad;box-shadow:0 6px 22px #0006}
+.workspace .studio-head,.knowledge-header{transform-origin:50% 100%}
+html[data-motion="cinematic"] .workspace:not([hidden]) .studio-head,html[data-motion="cinematic"] .workspace:not([hidden]) .knowledge-header{animation:ux-scene-in .48s var(--ease-scene) both}
+html[data-motion="cinematic"] #conversation:not([hidden]) .conversation-head{animation:ux-scene-in .36s var(--ease-scene) both}
+html[data-motion="cinematic"] .hero-architecture{animation:ux-frame-in 1.1s var(--ease-scene) both}
+html[data-motion="cinematic"] .hero-signature{animation:ux-scene-in .7s .12s var(--ease-scene) both}
+@keyframes ux-scene-in{from{opacity:0;transform:translateY(9px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes ux-frame-in{from{opacity:0;transform:scale(.975)}to{opacity:1;transform:none}}
+#commandResults button{min-height:48px;text-align:left}
+#threadActions{min-width:48px;min-height:48px}
+#composer :focus-visible,#homeComposer #composer :focus-visible{outline:2px solid #f5dfad;outline-offset:2px}
+@media(max-width:720px){
+ #bottomNav button{min-height:48px}
+ #composer,#homeComposer #composer{grid-template-columns:48px 48px minmax(0,1fr) 48px 48px;grid-template-rows:auto minmax(48px,auto) 48px;gap:0 4px;padding:11px 9px 6px}
+ #prompt{min-height:48px;font-size:16px;max-height:min(160px,26dvh)}
+ main[data-view="conversation"] #chatComposer{bottom:calc(64px + env(safe-area-inset-bottom))}
+ main[data-view="conversation"] #composerWrap{padding-inline:12px}
+ #messages .message{scroll-margin-bottom:245px}
+ #jumpLatest{bottom:calc(240px + env(safe-area-inset-bottom));right:16px}
+ .workspace .studio-head p,.knowledge-header p{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.hero-architecture,.hero-signature,.workspace .studio-head,.knowledge-header,.conversation-head,#composer button{animation:none!important;transition:none!important;transform:none!important}}
+html[data-motion="off"] .hero-architecture,html[data-motion="off"] .hero-signature,html[data-motion="off"] .workspace .studio-head,html[data-motion="off"] .knowledge-header,html[data-motion="off"] .conversation-head,html[data-motion="off"] #composer button{animation:none!important;transition:none!important;transform:none!important}
