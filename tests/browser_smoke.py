@@ -50,6 +50,12 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#capabilities")).to_have_count(0)
             expect(page.locator("#celestialWorkspaceGrid button")).to_have_count(6)
+            if viewport["width"] < 721:
+                page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+                page.wait_for_timeout(100)
+                assert page.locator("#celestialWorkspaceGrid button").last.evaluate("(e)=>e.getBoundingClientRect().bottom <= document.querySelector('#bottomNav').getBoundingClientRect().top-8"),"Last card must clear the floating dock at end of scroll"
+                page.evaluate("window.scrollTo(0,0)")
+
             assert page.locator(".celestial-bento").evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==2
             assert page.locator("#home .hero").evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
             assert page.locator("#home .hero .art img").evaluate("(e)=>getComputedStyle(e).maskImage")!="none"
