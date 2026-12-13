@@ -37,3 +37,6 @@ See [design reference register](docs/design-reference-register.md). The conversa
 
 ## Product UX acceptance revision
 Locally hosted, OFL-licensed Noto Sans Devanagari; compact home composition; full navigation flow; assistant identity; returning-user welcome bypass; persistent unsent drafts and honest provider availability feedback. Settings supports private local JPG/PNG/WebP artwork selection and reset. This is an alternative to the unembedded supplied artwork. No external image uploads. The general AI provider still requires configuration.
+
+## Conversation-first revision
+The empty chat removes the redundant banner and duplicate status displays. A compact portrait, one prompt, at most two relevant starter actions, and a single connection status lead to the composer. The status opens diagnostic details. Local artwork also applies to chat presence. Tests use a valid generated PNG and cover the empty chat layout.

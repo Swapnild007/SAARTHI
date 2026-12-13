@@ -69,3 +69,37 @@ html[data-custom-art="true"] .celestial-ring{opacity:.28}
  #code .studio-head h2,#settings .studio-head h2{font-size:34px}
 }
 @media(max-width:720px) and (max-height:730px){.hero .art{height:clamp(140px,23dvh,180px)}.hero-copy .hero-tagline{display:none}.hero h1{font-size:40px}.hero-copy .sub{font-size:11px}.hero{padding-bottom:19px}}
+
+/* Conversation-first layout: one identity, one status, one composer. */
+#status{cursor:pointer;min-height:36px;max-width:180px;background:transparent;border:1px solid transparent;border-radius:9px;padding:5px 8px;font:inherit;font-size:11px;color:#b5c5c9}
+#status:hover,#status:focus-visible{border-color:#c89b4670;color:#f5dfad}
+#conversation[data-empty="true"] .conversation-head{display:none}
+#conversation[data-empty="true"]:not([hidden]){display:flex;flex-direction:column;justify-content:center;min-height:0;padding-top:18px;padding-bottom:10px}
+#conversation[data-empty="true"] .chat-welcome{margin:12px 0 10px}
+.chat-presence{position:relative;width:clamp(128px,19dvh,200px);aspect-ratio:1;isolation:isolate;border-radius:50%;display:grid;place-items:center}
+.chat-presence:before{content:"";position:absolute;inset:-20%;background:url('/assets/celestial-ring.svg') center/contain no-repeat;opacity:.7;z-index:-1;filter:drop-shadow(0 0 13px #d8a04c88)}
+.chat-presence img{width:100%;height:100%;padding:0;object-fit:cover;border-radius:50%;border:1px solid #c89b46a0;box-shadow:0 0 45px #c89b4626;background:#0b2534;mask-image:radial-gradient(circle,#000 58%,#000d 68%,transparent 74%)}
+.chat-presence span{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 25px #071823;pointer-events:none}
+.chat-welcome h2{font:600 clamp(34px,5vw,55px)/1.1 "Saarthi Display","Saarthi Devanagari",Georgia,serif;color:#f5dfad;margin:18px 0 5px}
+.chat-welcome p{color:#b7c9ca;font-size:14px;letter-spacing:.035em}
+#conversation[data-empty="true"] #messages{display:none}
+#conversation[data-empty="true"] #suggestions{margin:8px 0 12px;gap:8px;display:flex;flex-wrap:wrap;justify-content:center}
+#suggestions button{min-height:44px;background:#122f3b;border-color:#a4895240;border-radius:12px;font-size:12px}
+#composer,#homeComposer #composer{grid-template-rows:minmax(48px,auto) 48px;padding:10px 12px 8px}
+#prompt{grid-row:1;min-height:48px;padding:9px 2px}
+#composerCommand,#senseAttach,#voice,#send,#stop{grid-row:2}
+#composerWrap>small{margin-top:5px}
+@media(max-width:720px){
+#status{max-width:111px;white-space:normal;line-height:1.2;font-size:10px;text-align:left;padding:4px}
+#conversation[data-empty="true"]{padding:14px 12px 8px}
+#conversation[data-empty="true"] .chat-welcome{margin:8px 0 6px}
+.chat-welcome h2{font-size:38px;margin:14px 0 5px}
+.chat-welcome p{font-size:12px}
+#composer,#homeComposer #composer{grid-template-rows:minmax(44px,auto) 48px;padding:8px 8px 5px}
+#prompt{min-height:44px;padding:7px 2px}
+#suggestions button{font-size:12px;padding:7px 11px}
+}
+@media(max-width:720px) and (max-height:720px){.chat-presence{width:112px}.chat-welcome h2{font-size:32px}.chat-welcome p{font-size:11px}#conversation[data-empty="true"] .chat-welcome{margin:4px 0 2px}}
+html[data-motion="cinematic"] .chat-presence:before{animation:identity-orbit 90s linear infinite}
+@media(prefers-reduced-motion:reduce){.chat-presence:before{animation:none!important}}
+html[data-motion="off"] .chat-presence:before,html[data-motion="subtle"] .chat-presence:before{animation:none!important}

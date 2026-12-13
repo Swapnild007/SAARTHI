@@ -28,7 +28,9 @@ try:
             expect(page.locator("#homeComposer #prompt")).to_be_visible()
             expect(page.locator(".hero-signature")).to_be_visible()
             expect(page.locator(".celestial-ring")).to_have_count(1)
-            expect(page.locator("#composerRuntime")).to_be_visible()
+            expect(page.locator("#status")).to_be_visible()
+            expect(page.locator("#composerRuntime")).to_have_count(0)
+            expect(page.locator("#connectionNotice")).to_have_count(0)
             page.evaluate("document.fonts.ready")
             assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
@@ -61,6 +63,11 @@ try:
                 expect(head).to_be_visible()
                 assert head.evaluate("(e)=>getComputedStyle(e).borderTopStyle")=="solid"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
+            page.evaluate("nav('Chat')")
+            expect(page.locator("#chatWelcome")).to_be_visible()
+            expect(page.locator(".conversation-head")).not_to_be_visible()
+            expect(page.locator("#suggestions button")).to_have_count(2)
+            assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
             page.evaluate("nav('Home')")
             if viewport["width"] < 721:
                 page.locator("#menu").click()
@@ -134,9 +141,10 @@ try:
             page.evaluate("nav('Code')")
             expect(page.locator("#codeEditor")).to_have_value("print(123)")
             page.evaluate("nav('Settings')")
-            page.locator("#artworkFile").set_input_files({"name":"art.png","mimeType":"image/png","buffer":__import__("base64").b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/n2sAAAAASUVORK5CYII=")})
+            page.locator("#artworkFile").set_input_files({"name":"art.png","mimeType":"image/png","buffer":__import__("base64").b64decode("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAALUlEQVR4nGM8MduNgZaAiaamj1owasGoBaMWjFowasGoBaMWjFowasGoBVQEAK+rAengZsDtAAAAAElFTkSuQmCC")})
             expect(page.locator("#artworkStatus")).to_contain_text("Personal artwork saved")
             assert page.locator("html").get_attribute("data-custom-art")=="true"
+            assert page.locator("#chatArtwork").get_attribute("src").startswith("data:image/png;")
             page.locator("#resetArtwork").click()
             assert page.locator("html").get_attribute("data-custom-art") is None
             page.locator("#senseCheck").click()
