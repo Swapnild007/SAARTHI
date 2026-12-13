@@ -49,11 +49,26 @@ try:
             assert page.locator(".art img").evaluate("(img)=>img.complete&&img.naturalWidth>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#capabilities")).to_have_count(0)
+            expect(page.locator("#celestialWorkspaceGrid button")).to_have_count(6)
+            assert page.locator(".celestial-bento").evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==2
+            assert page.locator("#home .hero").evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
+            assert page.locator("#home .hero .art img").evaluate("(e)=>getComputedStyle(e).maskImage")!="none"
+            assert page.locator(".film-grain").evaluate("(e)=>getComputedStyle(e).opacity")=="0.025"
+            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="none"
+            assert page.locator("#composer").evaluate("(e)=>getComputedStyle(e).backdropFilter")=="blur(20px)"
+            page.locator('#celestialWorkspaceGrid button[data-workspace="Memory"]').click()
+            expect(page.locator("#memory")).to_be_visible()
+            page.evaluate("nav('Home')")
+            page.locator("#prompt").fill("a draft")
+            assert page.locator("#composer").get_attribute("data-draft")=="true"
+            page.locator("#prompt").fill("")
+            assert page.locator("#composer").get_attribute("data-draft")=="false"
             expect(page.locator("#continueSection")).to_have_count(0)
             expect(page.locator("#nav button")).to_have_count(7)
             expect(page.locator("#motionToggle")).to_be_visible()
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
+            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-drift"
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="portrait-drift"
             for _ in range(30):
                 if page.locator(".art img").evaluate("(e)=>e.getAnimations().some(a=>a.currentTime>100)"):
@@ -73,12 +88,20 @@ try:
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator(".conversation-head")).not_to_be_visible()
             expect(page.locator("#suggestions button")).to_have_count(2)
+            expect(page.locator(".living-core .core-orbit")).to_have_count(3)
+            expect(page.locator("#suggestions .starter-icon")).to_have_count(2)
+            expect(page.locator("#celestialProviderNotice")).to_be_visible()
+            page.locator("#celestialProviderDismiss").click()
+            expect(page.locator("#celestialProviderNotice")).not_to_be_visible()
+            expect(page.locator("#status")).to_be_visible()
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
             page.evaluate("nav('Home')")
             if viewport["width"] < 721:
                 page.locator("#menu").click()
                 expect(page.locator("#sidebar")).to_have_class("open")
                 expect(page.locator("#drawerBackdrop")).to_be_visible()
+                assert page.locator("#bottomNav").evaluate("(e)=>getComputedStyle(e).borderRadius")=="23px"
+                assert page.locator("#sidebar").evaluate("(e)=>getComputedStyle(e).backdropFilter")=="blur(24px)"
                 page.locator("#drawerClose").click()
                 expect(page.locator("#drawerBackdrop")).not_to_be_visible()
                 assert not page.locator("#main").evaluate("(node)=>node.inert")
