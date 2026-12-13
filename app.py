@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 import httpx
+import wisdom
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -172,6 +173,14 @@ def parse_reply(data):
 
 @app.post("/api/chat")
 async def chat(payload: Chat):
+    action = wisdom.route(payload.message)
+    if action:
+        try:
+            return {"ok": True, **(await wisdom.retrieve(*action))}
+        except wisdom.WisdomError as exc:
+            return fail(502, str(exc))
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError):
+            return fail(502, "Viśvarūpa is temporarily unavailable. Try again. No evidence was fabricated.")
     key=provider_key()
     if not key:
         return fail(503,"The free AI provider is not configured on this deployment.")
