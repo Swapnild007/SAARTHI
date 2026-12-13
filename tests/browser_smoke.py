@@ -16,7 +16,13 @@ try:
             page=context.new_page()
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
-            page.route("**/api/chat",lambda route:route.fulfill(status=200,content_type="application/json",body='{"ok":true,"reply":"Test response"}'))
+            def fixture_chat(route):
+                import json
+                payload=route.request.post_data_json
+                assert payload["stream"] is True
+                events=[{"type":"plan","intent":"Chat","steps":["Select model","Generate answer","Validate stream"]},{"type":"attempt","provider":"openrouter","model":"openrouter/free"},{"type":"delta","text":"Test "},{"type":"delta","text":"response"},{"type":"done","reply":"Test response","provider":"openrouter","model":"fixture-model","intent":"Chat","sources":[]}]
+                route.fulfill(status=200,content_type="application/x-ndjson",body="\n".join(json.dumps(x) for x in events)+"\n")
+            page.route("**/api/chat",fixture_chat)
             page.goto("http://127.0.0.1:8765/")
             expect(page.locator("#intro")).to_be_visible()
             expect(page.locator("#introTitle")).to_have_text("Welcome to SAARTHI",timeout=5000)
@@ -93,6 +99,8 @@ try:
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
             expect(page.locator(".assistant-author")).to_contain_text("SAARTHI")
+            expect(page.locator(".assistant-author")).to_contain_text("fixture-model")
+            expect(page.locator(".bodh-stream")).to_have_count(0)
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
             assert page.locator("#chatComposer").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -147,6 +155,30 @@ try:
             assert page.locator("#chatArtwork").get_attribute("src").startswith("data:image/png;")
             page.locator("#resetArtwork").click()
             assert page.locator("html").get_attribute("data-custom-art") is None
+            page.locator("#senseCheck").click()
+            # Exercise actual WebCrypto vault on both viewports, without real provider credentials.
+            fake_key="sk-or-v1-"+"b"*64
+            page.locator("#bodhOR").fill(fake_key)
+            page.locator("#bodhApply").click()
+            expect(page.locator("#bodhProviderStatus")).to_contain_text("Session keys active")
+            expect(page.locator("#bodhOR")).to_have_value("")
+            page.locator("#bodhProviders details summary").click()
+            page.locator("#bodhPass").fill("test-passphrase-123")
+            page.locator("#bodhSave").click()
+            expect(page.locator("#bodhProviderStatus")).to_contain_text("Encrypted vault saved")
+            assert page.evaluate("(key)=>!JSON.stringify(localStorage).includes(key)",fake_key)
+            page.reload()
+            page.evaluate("nav('Settings')")
+            page.locator("#bodhProviders details summary").click()
+            page.locator("#bodhPass").fill("incorrect-passphrase")
+            page.locator("#bodhUnlock").click()
+            expect(page.locator("#bodhProviderStatus")).to_contain_text("Vault unlock failed")
+            page.locator("#bodhPass").fill("test-passphrase-123")
+            page.locator("#bodhUnlock").click()
+            expect(page.locator("#bodhProviderStatus")).to_contain_text("Session keys active")
+            page.locator("#bodhClear").click()
+            expect(page.locator("#bodhProviderStatus")).to_contain_text("Session and saved keys cleared")
+            assert page.evaluate("localStorage.getItem('saarthi.bodh.encrypted.v1')===null")
             page.locator("#senseCheck").click()
             expect(page.locator("#senseDiagnostics")).to_contain_text("Backend")
             expect(page.locator("#senseDiagnostics")).to_contain_text("AI provider")
