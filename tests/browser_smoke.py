@@ -35,7 +35,12 @@ try:
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="portrait-drift"
-            page.wait_for_function("document.querySelector('.art img').getAnimations().some(a=>a.currentTime>100)")
+            for _ in range(30):
+                if page.locator(".art img").evaluate("(e)=>e.getAnimations().some(a=>a.currentTime>100)"):
+                    break
+                page.wait_for_timeout(100)
+            else:
+                raise AssertionError("Portrait animation did not advance")
             page.emulate_media(reduced_motion="reduce")
             expect(page.locator("#home h1")).to_contain_text("Clarity begins")
             if viewport["width"] < 721:
@@ -48,6 +53,12 @@ try:
             page.locator("#quickCommand").click()
             expect(page.locator("#commandDialog")).to_be_visible()
             page.locator("#closeCommand").click()
+            page.locator("#senseAttach").click()
+            expect(page.locator("#senseDialog")).to_be_visible()
+            page.locator("#senseFile").set_input_files({"name":"sample.txt","mimeType":"text/plain","buffer":b"Local evidence"})
+            expect(page.locator("#sensePreview")).to_contain_text("Local evidence")
+            page.locator("#senseInsert").click()
+            expect(page.locator("#prompt")).to_have_value(__import__("re").compile("Local evidence"))
             page.locator("#prompt").fill("Hello SAARTHI")
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
@@ -96,6 +107,9 @@ try:
             page.evaluate("nav('Code')")
             expect(page.locator("#codeEditor")).to_have_value("print(123)")
             page.evaluate("nav('Settings')")
+            page.locator("#senseCheck").click()
+            expect(page.locator("#senseDiagnostics")).to_contain_text("Backend")
+            expect(page.locator("#senseDiagnostics")).to_contain_text("AI provider")
             page.locator("#languagePref").select_option("mr")
             page.locator("#tonePref").select_option("professional")
             page.locator("#motionPref").select_option("off")
@@ -137,6 +151,14 @@ try:
             page.locator("#prompt").fill("What is 18 times 7?")
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("126")
+            assert not calls,calls
+            page.evaluate("nav('Chat')")
+            page.once("dialog",lambda d:d.accept())
+            page.locator("#prompt").fill("/plan Senses milestone | Read | Verify")
+            page.locator("#send").click()
+            expect(page.locator(".message.assistant")).to_contain_text("Created plan")
+            page.evaluate("nav('Planning')")
+            expect(page.locator("#plans")).to_contain_text("Senses milestone")
             assert not calls,calls
             page.reload()
             expect(page.locator("#intro")).not_to_be_visible(timeout=5000)
