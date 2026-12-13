@@ -29,6 +29,10 @@ try:
             expect(page.locator(".hero-signature")).to_be_visible()
             expect(page.locator(".celestial-ring")).to_have_count(1)
             expect(page.locator("#composerRuntime")).to_be_visible()
+            page.evaluate("document.fonts.ready")
+            assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
+            assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
+            assert page.locator("#nav").evaluate("(e)=>e.scrollHeight <= e.clientHeight+1")
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
             assert page.locator("#homeComposer #composer").evaluate("(e)=>getComputedStyle(e).display")=="grid"
             for control in ["#composerCommand","#senseAttach","#send"]:
@@ -74,9 +78,14 @@ try:
             expect(page.locator("#sensePreview")).to_contain_text("Local evidence")
             page.locator("#senseInsert").click()
             expect(page.locator("#prompt")).to_have_value(__import__("re").compile("Local evidence"))
+            page.locator("#prompt").fill("draft survives refresh")
+            page.reload()
+            expect(page.locator("#intro")).not_to_be_visible()
+            expect(page.locator("#prompt")).to_have_value("draft survives refresh")
             page.locator("#prompt").fill("Hello SAARTHI")
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
+            expect(page.locator(".assistant-author")).to_contain_text("SAARTHI")
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
             assert page.locator("#chatComposer").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -125,6 +134,11 @@ try:
             page.evaluate("nav('Code')")
             expect(page.locator("#codeEditor")).to_have_value("print(123)")
             page.evaluate("nav('Settings')")
+            page.locator("#artworkFile").set_input_files({"name":"art.png","mimeType":"image/png","buffer":__import__("base64").b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/n2sAAAAASUVORK5CYII=")})
+            expect(page.locator("#artworkStatus")).to_contain_text("Personal artwork saved")
+            assert page.locator("html").get_attribute("data-custom-art")=="true"
+            page.locator("#resetArtwork").click()
+            assert page.locator("html").get_attribute("data-custom-art") is None
             page.locator("#senseCheck").click()
             expect(page.locator("#senseDiagnostics")).to_contain_text("Backend")
             expect(page.locator("#senseDiagnostics")).to_contain_text("AI provider")

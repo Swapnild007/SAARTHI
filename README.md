@@ -34,3 +34,6 @@ All existing AI screens share the midnight blue, antique gold and luminous ivory
 
 ## UX reference refinement
 See [design reference register](docs/design-reference-register.md). The conversation composer stays reachable while reading, primary composer buttons use 48 CSS pixel touch targets, and the scene transitions respect motion settings. A jump-to-latest-message control appears when needed. No additional runtime dependencies.
+
+## Product UX acceptance revision
+Locally hosted, OFL-licensed Noto Sans Devanagari; compact home composition; full navigation flow; assistant identity; returning-user welcome bypass; persistent unsent drafts and honest provider availability feedback. Settings supports private local JPG/PNG/WebP artwork selection and reset. This is an alternative to the unembedded supplied artwork. No external image uploads. The general AI provider still requires configuration.
