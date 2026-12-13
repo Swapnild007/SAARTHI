@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Literal
 import httpx
 import wisdom
+import bodh
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from fastapi.exceptions import RequestValidationError
@@ -49,7 +50,7 @@ def fail(status, detail):
 
 @app.middleware("http")
 async def safeguards(request: Request, call_next):
-    if request.url.path in {"/api/chat", "/api/research"} and request.method == "POST":
+    if request.url.path in {"/api/chat", "/api/research", "/api/bodh/discover"} and request.method == "POST":
         origin = request.headers.get("origin")
         if origin and origin != str(request.base_url).rstrip("/"):
             return fail(403, "Request origin not allowed.")
@@ -91,7 +92,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "configured": bool(provider_key()), "service": "saarthi-krishna", "commit": os.getenv("VERCEL_GIT_COMMIT_SHA"), "free_only": True, "database_required": False}
+    return {"ok": True, "configured": bool(bodh.configured(bodh.Options(),provider_key())), "providers": list(bodh.configured(bodh.Options(),provider_key())), "service": "saarthi-krishna", "commit": os.getenv("VERCEL_GIT_COMMIT_SHA"), "free_only": True, "database_required": False}
 
 class ResearchQuery(BaseModel):
     query: str = Field(min_length=1, max_length=180)
@@ -128,7 +129,8 @@ class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=3500)
 
-class Chat(BaseModel):
+class Chat(bodh.Options):
+    stream: bool = False
     message: str = Field(min_length=1, max_length=10000)
     mode: Literal["Chat", "Research", "Planning", "Code"] = "Chat"
     conversation: list[Message] = Field(default_factory=list, max_length=12)
@@ -173,6 +175,11 @@ def parse_reply(data):
 
 @app.post("/api/chat")
 async def chat(payload: Chat):
+    if payload.stream:
+        async def output():
+            async for event in bodh.stream(payload, provider_key(), request_body, lookup_sources, wisdom):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        return StreamingResponse(output(), media_type="application/x-ndjson", headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
     action = wisdom.route(payload.message)
     if action:
         try:
@@ -208,3 +215,7 @@ async def chat(payload: Chat):
         return result
     except (TimeoutError,httpx.HTTPError,ValueError,TypeError,InvalidOperation):
         return fail(502,"The free AI provider did not complete the response. Please retry.")
+
+@app.post("/api/bodh/discover")
+async def bodh_discover(options: bodh.Options):
+    return {"ok":True,"providers":await bodh.discover(options,provider_key())}
