@@ -48,6 +48,13 @@ try:
                 raise AssertionError("Portrait animation did not advance")
             page.emulate_media(reduced_motion="reduce")
             expect(page.locator("#home h1")).to_contain_text("Clarity begins")
+            for screen in ["Memory","Research","Planning","Code","Workspace","Knowledge","Settings"]:
+                page.evaluate("(name)=>nav(name)",screen)
+                head=page.locator("section.workspace:not([hidden])").locator(".studio-head,.knowledge-header")
+                expect(head).to_be_visible()
+                assert head.evaluate("(e)=>getComputedStyle(e).borderTopStyle")=="solid"
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
+            page.evaluate("nav('Home')")
             if viewport["width"] < 721:
                 page.locator("#menu").click()
                 expect(page.locator("#sidebar")).to_have_class("open")

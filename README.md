@@ -28,3 +28,6 @@ SHRAVAN: browser speech recognition with stop, permission/error handling and rev
 
 ## Cinematic identity
 The home is a single layered Krishna-inspired editorial stage, with an original geometric celestial-ring asset, architectural framing, existing portrait and motion controls, and a spacious two-row conversation composer. The composer displays the existing live app status, not a simulated intelligence indicator. Conversation identity, navigation and workspace surfaces use the same visual system. No new menu, duplicate home capabilities, backend dependency, or external artwork service. Browser QA checks the new structure and retains the existing accessibility and motion tests.
+
+## Viśvarūpa visual system
+All existing AI screens share the midnight blue, antique gold and luminous ivory design system. Each workspace has a distinct purpose-led cinematic header, consistent controls, surfaces and accessible focus states. The supplied reference picture is not yet embedded; the original local portrait and celestial geometry remain in use. No new network dependencies, new navigation items or backend changes. Browser smoke tests cover the shared theme on all seven secondary workspaces.

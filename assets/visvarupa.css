@@ -1,0 +1,100 @@
+/* Viśvarūpa: one visual system for all existing AI workspaces.
+   Original local portrait and celestial geometry remain until supplied artwork can be imported. */
+:root{--night:#071823;--ink:#f5efe3;--muted:#b5c5c9;--gold:#e8c987;--line:#705d3d;--gold-bright:#f5dfad;--gold-deep:#a57c3b;--panel:#0c2534;--royal:#153d62}
+html,body{background:var(--night)}
+body{background:radial-gradient(ellipse at 72% -12%,#73512c5e,transparent 54%),radial-gradient(ellipse at 94% 65%,#153d6252,transparent 55%),#071823}
+main{position:relative;isolation:isolate;background:transparent}
+main:before{content:"";position:fixed;inset:0 0 0 248px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 76% 10%,#aa783220,transparent 44%),linear-gradient(160deg,#153d6226,transparent 50%);opacity:.9}
+header{background:linear-gradient(100deg,#0a202cfa,#0c2635f5);border-bottom:1px solid #b99a5b59;box-shadow:0 9px 30px #0003}
+aside{background:radial-gradient(ellipse at 0 0,#72542c35,transparent 38%),linear-gradient(170deg,#0f2b38,#071823 70%);border-right:1px solid #a98c514f}
+.brand,.mobile-brand{color:var(--gold-bright)}
+aside nav button.active,#bottomNav button.active{background:linear-gradient(110deg,#98733c33,#17384a);color:var(--gold-bright);border-color:#c89b4655}
+.new{background:linear-gradient(135deg,#5a4931,#1b3540 85%);border-color:#c89b4677;color:#f7e7c6}
+#bottomNav{background:#081c29fa;border-color:#b18d4d77}
+#bottomNav button{color:#bfd0d3}
+#bottomNav button.active{color:#f5dfad}
+.hero{background:radial-gradient(ellipse at 76% 40%,#ad783b66,#153d6266 33%,transparent 65%),linear-gradient(125deg,#102839,#071823 75%);border:1px solid #c89b4680;box-shadow:0 28px 85px #0007,inset 0 1px #f5dfad35}
+.hero-architecture{border-color:#e5b96e4d}
+.hero-architecture i{border-color:#c89b4635}
+.hero .art:after{background:linear-gradient(0deg,#071823,transparent 31%),linear-gradient(90deg,#0718238c,transparent 40%)}
+.hero .art-sheen{background:radial-gradient(ellipse at 53% 33%,#e8b45e88,transparent 59%)}
+.hero h1{color:#fff2d7;text-shadow:0 4px 28px #0008}
+.hero h1 em{color:#f0cd89}
+.hero-signature,.hero-copy .eyebrow{color:#f0ce90}
+.hero .sub{color:#d5e0e1}
+.celestial-ring{opacity:1;filter:drop-shadow(0 0 14px #d5a2534a)}
+#composer,#homeComposer #composer{background:linear-gradient(145deg,#263a43,#102938 45%,#0b202d);border-color:#c89b4677;box-shadow:0 18px 42px #0007,inset 0 1px #f5dfad25}
+#composer:focus-within,#homeComposer #composer:focus-within{border-color:#f5dfad;box-shadow:0 0 0 2px #d3a85b20,0 18px 42px #0006}
+#send,.gold{background:linear-gradient(145deg,#f7e2ad,#d3a65c 55%,#a97c39);color:#12212b;border:1px solid #f5dfad90;box-shadow:inset 0 1px #fff7,0 4px 12px #0003}
+.workspace,#conversation{width:min(1040px,100%);max-width:none}
+.workspace{padding:30px clamp(18px,4vw,42px) 36px}
+.workspace .studio-head,.knowledge-header{position:relative;isolation:isolate;overflow:hidden;min-height:180px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:26px 32px;margin:0 0 26px;border:1px solid #c89b4669;border-radius:18px;background:radial-gradient(ellipse at 86% 30%,#b5874040,transparent 52%),linear-gradient(115deg,#102e40,#0a2130 65%,#153d6240);box-shadow:0 15px 35px #0004,inset 0 1px #f5dfad1f}
+.workspace .studio-head:before,.knowledge-header:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/assets/celestial-ring.svg') 100% 50%/min(280px,50%) auto no-repeat;opacity:.48;mask-image:linear-gradient(90deg,transparent 22%,#000 78%)}
+.workspace .studio-head:after,.knowledge-header:after{content:"";position:absolute;inset:8px;border:1px solid #d4a65825;border-radius:12px;pointer-events:none;z-index:-1}
+.workspace .studio-head h2,.knowledge-header h2{font:600 clamp(35px,5vw,59px)/1.02 "Saarthi Display",Georgia,serif;letter-spacing:-.025em;color:#f5dfad;margin:10px 0 14px}
+.workspace .studio-head p,.knowledge-header p{max-width:640px;line-height:1.65;color:#d1dee0;margin:0;font-size:14px}
+.workspace .eyebrow,.knowledge-header .eyebrow{color:#edcc90;letter-spacing:.16em;font-size:10px}
+.knowledge-header .local-mark{align-self:flex-start;margin-top:14px;color:#e0ca98;border-color:#c89b46}
+.workspace form{max-width:100%;padding:20px 23px;border:1px solid #9c7c454f;border-radius:15px;background:linear-gradient(150deg,#112d3b,#0a2130);box-shadow:inset 0 1px #f5dfad13}
+.workspace .knowledge-editor form{padding:12px 0;border:0;box-shadow:none;background:none}
+.workspace label{color:#e0d3b5;font-size:13px}
+.workspace input:not([type=checkbox]),.workspace textarea,.workspace select,#commandSearch,#renameThread{background:#071b29;border:1px solid #9a814b66;color:#f5efe3;border-radius:9px}
+.workspace input:focus,.workspace textarea:focus,.workspace select:focus{border-color:#f5dfad;outline:2px solid #c89b4650;outline-offset:1px}
+.workspace .entry,.source-card,.plan-card,.knowledge-editor,.knowledge-detail{border:1px solid #a4895255;border-radius:14px;background:linear-gradient(145deg,#142e3b,#0b2130 85%);box-shadow:inset 0 1px #f5dfad13,0 7px 18px #0002}
+.workspace .entry h3,.source-card a,.plan-card h3,.knowledge-detail h3{color:#f1d7a0}
+.workspace .entry button:not(.gold),.editor-bar button,.knowledge-editor button:not(.gold){background:#173341;border-color:#a4895255;color:#e4e9e7}
+.workspace .entry button:not(.gold):hover,.editor-bar button:hover{border-color:#d3a65c;color:#f5dfad}
+#memoryList,#projects,#plans,#researchResults{display:grid;gap:14px}
+.settings-grid{gap:16px}
+.settings-grid .entry{padding:20px}
+.settings-grid h3{font-size:20px;color:#f1d7a0}
+.knowledge-summary{border-color:#9c7c4555;background:#0a2433;border-radius:12px;overflow:hidden}
+.knowledge-count{border-color:#9c7c4544}
+.knowledge-count strong{color:#f5dfad}
+.knowledge-count span,.knowledge-row small{color:#b5c5c9}
+.knowledge-index{border-color:#9c7c4544}
+.knowledge-row{border-color:#9c7c4544}
+.knowledge-row:hover{background:#1b3948}
+.knowledge-detail{padding:18px}
+.knowledge-editor{padding:15px 18px;margin:14px 0}
+.knowledge-editor summary{color:#f0d4a0;cursor:pointer}
+.code-panel{border:1px solid #b18d4d77;background:#091d2c;box-shadow:0 20px 45px #0005,inset 0 1px #f5dfad17}
+.editor-bar{background:linear-gradient(120deg,#203745,#0e2736);border-color:#9c7c4555}
+.editor-wrap{min-height:340px;height:clamp(340px,48vh,650px)}
+.editor-wrap pre{background:#071722;color:#b9a576;border-right:1px solid #9c7c4544}
+#codeEditor{background:#081b29;color:#e3edf0;line-height:1.7}
+.conversation-head{position:relative;isolation:isolate;background:linear-gradient(110deg,#173646,#0b233280);padding:16px 18px;border:1px solid #b18d4d55;border-radius:14px}
+.conversation-head:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/assets/celestial-ring.svg') right -40px center/200px no-repeat;opacity:.23}
+.conversation-feather{border-color:#e4ba6a99;box-shadow:0 0 22px #c89b4633}
+.message.user{background:linear-gradient(145deg,#203c50,#153040);border-color:#c89b4655;color:#f5efe3}
+.message.assistant{border-color:#b18d4d35}
+.message.assistant:before,.rich-answer h3{color:#f5dfad}
+.message.assistant:after{border-color:#c89b4688}
+.rich-answer pre{background:#071b29;border-color:#a4895255;color:#dce9e9}
+.answer-actions button{color:#b9c9cc}
+.answer-actions button:hover{color:#f5dfad;background:#203b48}
+#intro{background:#071823}
+#intro .intro-art{background-image:radial-gradient(ellipse at 50% 30%,#d59e5540,transparent 60%),linear-gradient(0deg,#071823 3%,#07182300 70%),url('/assets/krishna.webp')}
+#intro:after{opacity:.72;filter:drop-shadow(0 0 22px #d9ab5d45)}
+#introTitle{color:#f5dfad;text-shadow:0 0 30px #d5a2536b}
+.intro-detail{background:#142e3bcc;border-color:#c89b4666}
+#commandDialog,#threadMenu,#senseDialog{background:radial-gradient(ellipse at 100% 0,#b58b4333,transparent 50%),#0b2433;color:#f5efe3;border:1px solid #c89b4688;box-shadow:0 24px 80px #0008}
+#commandDialog h2,#threadMenu h2,#senseDialog h2{color:#f5dfad}
+#commandResults button{border-color:#c89b4644;background:#112e3e}
+#sensePreview{background:#071b29;color:#e0e9e9}
+button:focus-visible,a:focus-visible{outline:2px solid #f5dfad;outline-offset:3px}
+@media(max-width:720px){
+main:before{inset:0}
+.hero{background:radial-gradient(ellipse at 50% 22%,#ad783b60,#153d6266 38%,#071823 80%)}
+.hero .art:after{background:linear-gradient(0deg,#071823,transparent 34%)}
+.workspace{padding:16px 13px 24px}
+.workspace .studio-head,.knowledge-header{min-height:145px;padding:20px 18px;margin-bottom:18px;border-radius:15px}
+.workspace .studio-head h2,.knowledge-header h2{font-size:37px;margin:8px 0 10px}
+.workspace .studio-head p,.knowledge-header p{font-size:12px;line-height:1.55}
+.workspace form{padding:15px 13px}
+.settings-grid .entry{padding:15px}
+.editor-wrap{min-height:300px;height:42dvh}
+.conversation-head{padding:12px}
+.knowledge-detail{padding:13px}
+}
+@media(prefers-reduced-motion:reduce){main:before,.workspace .studio-head,.knowledge-header{animation:none!important;transition:none!important}}
