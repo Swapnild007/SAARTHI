@@ -78,8 +78,12 @@ async def safeguards(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "microphone=()"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    if request.url.path == "/local-model-worker.js":
+        # Worker alone may retrieve pinned runtime/model artifacts. Main document remains self-only.
+        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; worker-src 'self' blob:; object-src 'none'"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -96,6 +100,10 @@ def home():
 def service_worker():
     return FileResponse(ROOT / "assets" / "offline-worker.js", media_type="application/javascript",
                         headers={"Cache-Control":"no-cache", "Service-Worker-Allowed":"/"})
+
+@app.get("/local-model-worker.js")
+def local_model_worker():
+    return FileResponse(ROOT / "assets" / "local-model-worker.js", media_type="application/javascript", headers={"Cache-Control":"no-cache"})
 
 @app.get("/api/health")
 def health():

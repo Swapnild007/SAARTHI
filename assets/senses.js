@@ -1,26 +1,9 @@
 "use strict";
 window.SaarthiSenses=(()=>{
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognizer=null,listening=false,voiceEpoch=0,chosenFile=null,checkEpoch=0;
-const voice=$("voice"), file=$("senseFile"), dialog=$("senseDialog");
-function voiceState(on){listening=on;voice.setAttribute("aria-pressed",String(on));voice.setAttribute("aria-label",on?"Stop listening":"Dictate message");if(on)document.documentElement.dataset.voice="listening";else delete document.documentElement.dataset.voice}
-function stopVoice(){const r=recognizer;recognizer=null;voiceEpoch++;voiceState(false);try{r?.abort()}catch{}}
-if(Speech){voice.hidden=false;voice.title="Dictate; browser speech services may process audio";voice.setAttribute("aria-pressed","false");voice.addEventListener("click",()=>{
- if(busy)return;if(recognizer){stopVoice();return}
- const epoch=++voiceEpoch;
- try{
-  const rec=new Speech();recognizer=rec;rec.lang=window.SaarthiBrain?.speechLang()||"en-IN";rec.continuous=false;rec.interimResults=false;
-  rec.onstart=()=>{if(epoch===voiceEpoch)voiceState(true)};
-  rec.onresult=e=>{if(epoch!==voiceEpoch||busy)return;const words=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0].transcript).join(" ").trim();if(words){const prompt=$("prompt");prompt.value=(prompt.value+(prompt.value?" ":"")+words).slice(0,10000);prompt.focus()}};
-  rec.onend=()=>{if(epoch===voiceEpoch){recognizer=null;voiceState(false)}};
-  rec.onerror=()=>{if(epoch===voiceEpoch){stopVoice();error("Voice input could not start or was interrupted. Check microphone permission or type instead.")}};
-  rec.start();
- }catch{stopVoice();error("Voice input is unavailable. You can still type.")}
-})}
-$("composer").addEventListener("submit",stopVoice,true);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)stopVoice()});
+let chosenFile=null,checkEpoch=0;
+const file=$("senseFile"),dialog=$("senseDialog");
 function resetFile(){chosenFile=null;file.value="";$("sensePreview").textContent="";$("senseFileStatus").textContent="Choose a UTF-8 text, Markdown, CSV, JSON or source-code file. Nothing is sent until you review and press Send.";$("senseInsert").disabled=true}
-$("senseAttach").onclick=()=>{if(busy)return;stopVoice();resetFile();dialog.showModal()};
+$("senseAttach").onclick=()=>{if(busy)return;resetFile();dialog.showModal()};
 $("senseClose").onclick=()=>dialog.close();dialog.addEventListener("close",resetFile);
 file.addEventListener("change",async()=>{
  const f=file.files[0];chosenFile=null;$("senseInsert").disabled=true;$("sensePreview").textContent="";
@@ -48,8 +31,7 @@ function action(value){
 async function diagnostics(){
  const epoch=++checkEpoch, out=$("senseDiagnostics"), b=$("senseCheck");b.disabled=true;out.replaceChildren();
  const row=(label,detail)=>{const line=el("p");line.append(el("strong",label+" — "),document.createTextNode(detail));out.append(line)};
- row("Listening",Speech?"Browser recognition available; microphone not activated":"Speech recognition unsupported; typing available");
- row("Voice","speechSynthesis" in window?"Browser read-aloud available":"Read-aloud unsupported");
+ row("Scope","Text and document input; audio and video excluded");
  row("File intake",typeof File!=="undefined"?"UTF-8 text review available":"Unavailable");
  try{const key="saarthi.sense.probe";const old=localStorage.getItem(key);localStorage.setItem(key,"1");if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);row("Local memory","Browser storage writable")}catch{row("Local memory","Storage unavailable")}
  row("Connectivity",navigator.onLine?"Browser reports online":"Browser reports offline");
@@ -60,5 +42,5 @@ async function diagnostics(){
  }catch{if(epoch===checkEpoch)row("Backend","Unavailable or unexpected response")}finally{if(epoch===checkEpoch)b.disabled=false}
 }
 $("senseCheck").onclick=diagnostics;
-return {action,stopVoice,diagnostics};
+return {action,diagnostics};
 })();

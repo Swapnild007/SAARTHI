@@ -43,5 +43,5 @@ async function request(body,signal){
  try{while(true){const {done,value}=await reader.read();if(done)break;received+=value.byteLength;if(received>1200000)throw Error("Response too large.");buffer+=decoder.decode(value,{stream:true});let n;while((n=buffer.indexOf("\n"))>=0){const line=buffer.slice(0,n);buffer=buffer.slice(n+1);if(line.trim())event(JSON.parse(line))}}buffer+=decoder.decode();if(buffer.trim())event(JSON.parse(buffer));if(!result)throw Error("Response ended before validation. Retry.");return result}
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
-return {request,hasSession,clearPreview};
+return {request,hasSession,clearPreview,stage,delta};
 })();
