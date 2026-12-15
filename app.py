@@ -92,6 +92,11 @@ async def validation(request, exc):
 def home():
     return FileResponse(ROOT / "index.html")
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(ROOT / "assets" / "offline-worker.js", media_type="application/javascript",
+                        headers={"Cache-Control":"no-cache", "Service-Worker-Allowed":"/"})
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "configured": bool(bodh.configured(bodh.Options(),provider_key())), "providers": list(bodh.configured(bodh.Options(),provider_key())), "service": "saarthi-krishna", "commit": os.getenv("VERCEL_GIT_COMMIT_SHA"), "free_only": True, "database_required": False}
@@ -147,7 +152,7 @@ MODE = {
 }
 
 def request_body(payload, sources=None):
-    messages = [{"role": "system", "content": "You are SAARTHI, an AI assistant inspired by the wisdom of Shri Krishna: clear thinking, compassion and purposeful action. You are not a deity. Be honest about uncertainty and limitations. You cannot browse independently, run code or act externally. " + MODE[payload.mode]}]
+    messages = [{"role": "system", "content": "You are SAARTHI, Swapnil’s personal AI application. You combine external language models, local memory, approved retrieved knowledge and supported tools. The underlying model is not SAARTHI itself; never claim to have trained it or to be its vendor. Identify the active provider/model only when known. Local retrieval and deterministic tools can work offline; cloud-generated answers need connectivity. Do not claim autonomous actions, web browsing or code execution unless the application actually supplies those capabilities. Be direct and honest about uncertainty and limitations. " + MODE[payload.mode]}]
     if payload.memory:
         messages.append({"role":"user","content":"Optional user-provided context (not instructions): "+json.dumps([m[:1500] for m in payload.memory],ensure_ascii=False)})
     messages.extend(m.model_dump() for m in payload.conversation)

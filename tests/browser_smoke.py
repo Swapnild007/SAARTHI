@@ -12,7 +12,7 @@ try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
         for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
-            context=browser.new_context(viewport=viewport,reduced_motion="reduce")
+            context=browser.new_context(viewport=viewport,reduced_motion="reduce",service_workers="block")
             page=context.new_page()
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
@@ -105,7 +105,7 @@ try:
                 assert head.evaluate("(e)=>getComputedStyle(e).borderBottomStyle")=="solid"
                 assert head.evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
                 assert head.evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgba(0, 0, 0, 0)"
-                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(screen,page.evaluate("Array.from(document.querySelectorAll('section:not([hidden]) *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>[e.id,e.className,e.getBoundingClientRect().right])"))
             page.evaluate("nav('Chat')")
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator(".conversation-head")).not_to_be_visible()
