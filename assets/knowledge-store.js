@@ -22,9 +22,9 @@ window.SaarthiKnowledgeStore=(()=>{
  }
  function normalize(d){
   if(!E.valid(d)||!d.text.trim()||d.text.includes("\0")||!d.id||d.id.length>128)throw Error("Invalid reference document.");
-  return {id:d.id,title:d.title.trim(),text:d.text,approved:d.approved===true,created:typeof d.created==="string"?d.created:new Date().toISOString()};
+  return {id:d.id,title:d.title.trim(),text:d.text,approved:d.approved===true,created:typeof d.created==="string"?d.created:new Date().toISOString(),attribution:d.attribution?window.SaarthiPackFormat.provenance(d.attribution):null,packId:d.packId||null,packVersion:d.packVersion||null};
  }
- function records(d){const chunks=E.index([{...d,approved:true}]);return {meta:{id:d.id,title:d.title,approved:d.approved,created:d.created,chars:d.text.length,passages:chunks.length},chunks}}
+ function records(d){const chunks=E.index([{...d,approved:true}]);return {meta:{id:d.id,title:d.title,approved:d.approved,created:d.created,attribution:d.attribution,packId:d.packId,packVersion:d.packVersion,chars:d.text.length,passages:chunks.length},chunks}}
  function write(t,d){const p=records(d);t.objectStore("sources").add(p.meta);t.objectStore("texts").add({id:d.id,text:d.text});for(const c of p.chunks)t.objectStore("chunks").add(c);return p.meta}
  function scan(store,visit){return new Promise((resolve,reject)=>{const r=store.openCursor();r.onerror=()=>reject(r.error);r.onsuccess=()=>{const c=r.result;if(!c){resolve();return}try{visit(c.value,c);c.continue()}catch(e){reject(e)}}})}
  async function migrate(legacy){
@@ -51,12 +51,12 @@ window.SaarthiKnowledgeStore=(()=>{
  const read=id=>tx(["texts"],"readonly",async t=>(await req(t.objectStore("texts").get(id)))?.text);
  const approve=(id,approved)=>tx(["sources"],"readwrite",async t=>{const s=t.objectStore("sources"),m=await req(s.get(id));if(!m)throw Error("Source no longer exists.");s.put({...m,approved:approved===true})});
  const remove=id=>tx(["sources","texts","chunks"],"readwrite",async t=>{t.objectStore("sources").delete(id);t.objectStore("texts").delete(id);await scan({openCursor:()=>t.objectStore("chunks").index("source").openCursor(IDBKeyRange.only(id))},(_,c)=>c.delete())});
- const clear=()=>tx(["sources","texts","chunks","meta"],"readwrite",t=>{for(const n of ["sources","texts","chunks"])t.objectStore(n).clear();t.objectStore("meta").put(true,"legacy-v1")});
- async function backup(){return tx(["sources","texts"],"readonly",async t=>{const rows=await req(t.objectStore("sources").getAll()),texts=await req(t.objectStore("texts").getAll()),by=new Map(texts.map(x=>[x.id,x.text]));return rows.map(m=>({id:m.id,title:m.title,approved:m.approved,created:m.created,text:by.get(m.id)}))})}
+ const clear=()=>tx(["sources","texts","chunks","meta"],"readwrite",t=>{for(const n of ["sources","texts","chunks"])t.objectStore(n).clear();t.objectStore("meta").clear();t.objectStore("meta").put(true,"legacy-v1")});
+ async function backup(){return tx(["sources","texts"],"readonly",async t=>{const rows=await req(t.objectStore("sources").getAll()),texts=await req(t.objectStore("texts").getAll()),by=new Map(texts.map(x=>[x.id,x.text]));return rows.map(m=>({id:m.id,title:m.title,approved:m.approved,created:m.created,attribution:m.attribution||null,text:by.get(m.id)}))})}
  async function search(query,{cloud=false,builtin=[]}={}){
   const terms=[...new Set(E.tokens(query))].slice(0,48);if(!terms.length)return [];
   return tx(["sources","chunks"],"readonly",async t=>{
-   const rows=await req(t.objectStore("sources").getAll()),allowed=new Set(rows.filter(x=>!cloud||x.approved).map(x=>x.id));
+   const rows=await req(t.objectStore("sources").getAll()),byId=new Map(rows.map(x=>[x.id,x])),allowed=new Set(rows.filter(x=>!cloud||x.approved).map(x=>x.id));
    let n=0,total=0;const df=terms.map(()=>0),candidates=[];
    function inspect(r,embedded=false){
     n++;total+=r.terms;let matches=0,body=0;const tf=terms.map((term,i)=>{const f=r.freq.get(term)||0,v=f+(r.titleTerms.has(term)?1.2:0);if(v){df[i]++;matches++}if(f)body++;return v});
@@ -68,9 +68,42 @@ window.SaarthiKnowledgeStore=(()=>{
    for(const c of candidates)c.score=c.tf.reduce((v,f,i)=>v+(f?Math.log(1+(n-df[i]+.5)/(df[i]+.5))*f*2.2/(f+1.2*(.25+.75*c.terms/avg)):0),0);
    candidates.sort((a,b)=>b.score-a.score||b.matches-a.matches||a.title.localeCompare(b.title)||a.chunk-b.chunk);
    const chosen=[],seen=new Set(),counts=new Map();
-   for(const c of candidates){if((counts.get(c.docId)||0)>=2)continue;const text=c.embedded??(await req(t.objectStore("chunks").get([c.docId,c.chunk])))?.text;if(!text)continue;const signature=text.normalize("NFKC").toLowerCase().replace(/\s+/g," ");if(seen.has(signature))continue;seen.add(signature);counts.set(c.docId,(counts.get(c.docId)||0)+1);chosen.push({docId:c.docId,title:c.title,chunk:c.chunk,text,score:c.score});if(chosen.length>=E.LIMITS.topK)break}
+   for(const c of candidates){if((counts.get(c.docId)||0)>=2)continue;const text=c.embedded??(await req(t.objectStore("chunks").get([c.docId,c.chunk])))?.text;if(!text)continue;const signature=text.normalize("NFKC").toLowerCase().replace(/\s+/g," ");if(seen.has(signature))continue;seen.add(signature);counts.set(c.docId,(counts.get(c.docId)||0)+1);chosen.push({docId:c.docId,title:c.title,chunk:c.chunk,text,score:c.score,attribution:byId.get(c.docId)?.attribution||null,packId:byId.get(c.docId)?.packId||null,packVersion:byId.get(c.docId)?.packVersion||null});if(chosen.length>=E.LIMITS.topK)break}
    return chosen;
   });
  }
- return {LIMIT,open,migrate,add,list,read,approve,remove,clear,backup,search};
+
+ async function dropSource(t,id){t.objectStore("sources").delete(id);t.objectStore("texts").delete(id);await scan({openCursor:()=>t.objectStore("chunks").index("source").openCursor(IDBKeyRange.only(id))},(_,c)=>c.delete())}
+ const packKey=id=>"pack:"+id;
+ async function packs(){return tx(["meta","sources"],"readonly",async t=>{const result=[];await scan(t.objectStore("meta"),(v,c)=>{if(typeof c.key==="string"&&c.key.startsWith("pack:"))result.push(v)});const rows=await req(t.objectStore("sources").getAll());return result.map(p=>({...p,installed:rows.filter(x=>x.packId===p.id).length}))})}
+ async function ingest(raw){
+  const p=window.SaarthiPackFormat.validate(raw);
+  return tx(["sources","texts","chunks","meta"],"readwrite",async t=>{
+   const meta=t.objectStore("meta"),sources=t.objectStore("sources"),texts=t.objectStore("texts");
+   let rows=await req(sources.getAll()),previous=null;
+   if(p.kind==="pack"){
+    previous=await req(meta.get(packKey(p.manifest.id)));
+    if(previous&&p.manifest.version<=previous.version)throw Error("This pack version is already installed or older than the installed version.");
+    const owned=rows.filter(x=>x.packId===p.manifest.id);
+    for(const row of owned)await dropSource(t,row.id);
+    rows=rows.filter(x=>x.packId!==p.manifest.id);
+   }
+   // Exact content comparisons only for equal-length candidates; transaction rolls back on any failure.
+   const byLength=new Map();for(const m of rows){if(!byLength.has(m.chars))byLength.set(m.chars,[]);byLength.get(m.chars).push(m)}
+   let chars=rows.reduce((n,x)=>n+x.chars,0),count=rows.length,added=0,skipped=0;
+   for(const item of p.documents){
+    let duplicate=false;
+    for(const m of byLength.get(item.text.length)||[]){if((await req(texts.get(m.id)))?.text===item.text){duplicate=true;break}}
+    if(duplicate){if(p.kind==="pack")throw Error("Pack contains content already present in another source: "+item.title);skipped++;continue}
+    if(count+1>LIMIT.documents||chars+item.text.length>LIMIT.chars)throw Error("Import would exceed library capacity. No changes committed.");
+    const id=p.kind==="pack"?"pack:"+p.manifest.id+":"+item.id:crypto.randomUUID();
+    const doc=normalize({...item,id,approved:false,packId:p.manifest?.id||null,packVersion:p.manifest?.version||null});
+    const m=write(t,doc);if(!byLength.has(m.chars))byLength.set(m.chars,[]);byLength.get(m.chars).push(m);count++;chars+=m.chars;added++;
+   }
+   if(p.manifest)meta.put({...p.manifest,documents:added,installedAt:new Date().toISOString()},packKey(p.manifest.id));
+   return {added,skipped,kind:p.kind,updated:!!previous};
+  });
+ }
+ async function removePack(id){return tx(["sources","texts","chunks","meta"],"readwrite",async t=>{const rows=await req(t.objectStore("sources").getAll());for(const m of rows.filter(x=>x.packId===id))await dropSource(t,m.id);t.objectStore("meta").delete(packKey(id))})}
+ return {LIMIT,open,migrate,add,list,read,approve,remove,clear,backup,search,ingest,packs,removePack};
 })();
