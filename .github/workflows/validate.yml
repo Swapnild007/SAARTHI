@@ -16,8 +16,8 @@ jobs:
       - run: python -m pip check
       - run: python -m compileall -q app.py bodh.py tests
       - run: python -m unittest discover -s tests -v
-      - run: node --check assets/app.js && node --check assets/intro.js && node --check assets/studio.js && node --check assets/brain.js && node --check assets/cognition.js && node --check assets/knowledge.js && node --check assets/experience.js && node --check assets/senses.js && node --check assets/ux.js && node --check assets/bodh.js && node --check assets/celestial.js && node --check assets/appearance.js
-      - run: node tests/cognition.test.cjs
+      - run: node --check assets/app.js && node --check assets/intro.js && node --check assets/studio.js && node --check assets/brain.js && node --check assets/cognition.js && node --check assets/knowledge.js && node --check assets/experience.js && node --check assets/senses.js && node --check assets/ux.js && node --check assets/bodh.js && node --check assets/celestial.js && node --check assets/appearance.js && node --check assets/rag-engine.js && node --check assets/rag.js
+      - run: node tests/cognition.test.cjs && node tests/rag.test.cjs
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_smoke.py

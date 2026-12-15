@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 import httpx
+import rag
 from pydantic import BaseModel, Field, SecretStr
 
 Provider = Literal["openrouter", "groq", "gemini"]
@@ -262,6 +263,8 @@ async def stream(payload, server_openrouter, request_body, lookup_sources, wisdo
             sources = await lookup_sources(query[:180])
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError):
             pass
+    if getattr(payload,"rag",[]):
+        yield {"type":"retrieval","count":len(payload.rag)}
     base = request_body(payload.model_copy(update={"mode": mode}), sources)
     last = None
     try:
@@ -284,7 +287,8 @@ async def stream(payload, server_openrouter, request_body, lookup_sources, wisdo
                     yield {"type": "done", "reply": answer, "provider": route.provider,
                            "model": complete["model"], "intent": mode, "sources": sources,
                            "cost_policy": "zero-price-route" if route.provider == "openrouter" else "user-confirmed-free-account",
-                           "cost_reported": complete["cost_reported"]}
+                           "cost_reported": complete["cost_reported"],
+                           "rag": rag.evidence(getattr(payload,"rag",[]),answer)}
                     return
                 except Failure as exc:
                     last = exc
