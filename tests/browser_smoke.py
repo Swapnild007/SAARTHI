@@ -86,7 +86,9 @@ try:
                 page.evaluate("(name)=>nav(name)",screen)
                 head=page.locator("section.workspace:not([hidden])").locator(".studio-head,.knowledge-header")
                 expect(head).to_be_visible()
-                assert head.evaluate("(e)=>getComputedStyle(e).borderTopStyle")=="solid"
+                assert head.evaluate("(e)=>getComputedStyle(e).borderBottomStyle")=="solid"
+                assert head.evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
+                assert head.evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgba(0, 0, 0, 0)"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
             page.evaluate("nav('Chat')")
             expect(page.locator("#chatWelcome")).to_be_visible()
