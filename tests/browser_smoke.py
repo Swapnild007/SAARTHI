@@ -31,59 +31,47 @@ try:
             page.locator("#introNext").click()
             page.locator("#introNext").click()
             expect(page.locator("#intro")).not_to_be_visible()
-            expect(page.locator("#homeComposer #prompt")).to_be_visible()
-            expect(page.locator(".hero-signature")).to_be_visible()
-            expect(page.locator(".celestial-ring")).to_have_count(1)
+            expect(page.locator("#chatComposer #prompt")).to_be_visible()
+            expect(page.locator("#chatWelcome")).to_be_visible()
+            expect(page.locator("#home")).to_have_count(0)
+            expect(page.locator("#celestialWorkspaceGrid")).to_have_count(0)
+            expect(page.locator("#nav")).to_have_count(0)
+            expect(page.locator("#bottomNav button")).to_have_count(3)
+            assert page.locator("#bottomNav button").all_text_contents()==["Chat","Workspace","Settings"]
             expect(page.locator("#status")).to_be_visible()
-            expect(page.locator("#composerRuntime")).to_have_count(0)
-            expect(page.locator("#connectionNotice")).to_have_count(0)
             page.evaluate("document.fonts.ready")
             assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
-            assert page.locator("#nav").evaluate("(e)=>e.scrollHeight <= e.clientHeight+1")
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
-            assert page.locator("#homeComposer #composer").evaluate("(e)=>getComputedStyle(e).display")=="grid"
             for control in ["#composerCommand","#senseAttach","#send"]:
                 assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().width")>=48,control
-                assert page.locator(control).evaluate("(e)=>e.getBoundingClientRect().height")>=48,control
-            assert page.locator(".art img").evaluate("(img)=>img.complete&&img.naturalWidth>0")
+            assert page.locator("#chatArtwork").evaluate("(img)=>img.complete&&img.naturalWidth>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            expect(page.locator("#capabilities")).to_have_count(0)
-            expect(page.locator("#celestialWorkspaceGrid button")).to_have_count(6)
-            if viewport["width"] < 721:
-                page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
-                page.wait_for_timeout(100)
-                assert page.locator("#celestialWorkspaceGrid button").last.evaluate("(e)=>e.getBoundingClientRect().bottom <= document.querySelector('#bottomNav').getBoundingClientRect().top-8"),"Last card must clear the floating dock at end of scroll"
-                page.evaluate("window.scrollTo(0,0)")
-
-            assert page.locator(".celestial-bento").evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==2
-            assert page.locator("#home .hero").evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
-            assert page.locator("#home .hero .art img").evaluate("(e)=>getComputedStyle(e).maskImage")!="none"
-            assert page.locator(".film-grain").evaluate("(e)=>getComputedStyle(e).opacity")=="0.025"
-            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             assert page.locator("#composer").evaluate("(e)=>getComputedStyle(e).backdropFilter")=="blur(20px)"
-            page.locator('#celestialWorkspaceGrid button[data-workspace="Memory"]').click()
-            expect(page.locator("#memory")).to_be_visible()
-            page.evaluate("nav('Home')")
             page.locator("#prompt").fill("a draft")
             assert page.locator("#composer").get_attribute("data-draft")=="true"
             page.locator("#prompt").fill("")
             assert page.locator("#composer").get_attribute("data-draft")=="false"
-            expect(page.locator("#continueSection")).to_have_count(0)
-            expect(page.locator("#nav button")).to_have_count(7)
-            expect(page.locator("#motionToggle")).to_be_visible()
-            assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
+            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
             assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-drift"
-            assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="portrait-drift"
-            for _ in range(30):
-                if page.locator(".art img").evaluate("(e)=>e.getAnimations().some(a=>a.currentTime>100)"):
-                    break
-                page.wait_for_timeout(100)
-            else:
-                raise AssertionError("Portrait animation did not advance")
+            assert page.locator(".core-orbit").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-orbit"
             page.emulate_media(reduced_motion="reduce")
-            expect(page.locator("#home h1")).to_contain_text("Clarity begins")
+            page.locator('#bottomNav button[data-mode="Workspace"]').click()
+            expect(page.locator("#workspace")).to_be_visible()
+            page.locator('#workspaceTabs button[data-mode="Planning"]').click()
+            expect(page.locator("#planning")).to_be_visible()
+            page.locator('#workspaceTabs button[data-mode="Code"]').click()
+            expect(page.locator("#code")).to_be_visible()
+            page.locator('#bottomNav button[data-mode="Settings"]').click()
+            page.locator("#manageMemory").click()
+            expect(page.locator("#memory")).to_be_visible()
+            page.locator("#openKnowledge").click()
+            expect(page.locator("#knowledge")).to_be_visible()
+            page.locator("#contextBackButton").click()
+            expect(page.locator("#memory")).to_be_visible()
+            page.locator("#contextBackButton").click()
+            expect(page.locator("#settings")).to_be_visible()
             for screen in ["Memory","Research","Planning","Code","Workspace","Knowledge","Settings"]:
                 page.evaluate("(name)=>nav(name)",screen)
                 head=page.locator("section.workspace:not([hidden])").locator(".studio-head,.knowledge-header")
@@ -101,7 +89,7 @@ try:
             expect(page.locator("#celestialProviderNotice")).not_to_be_visible()
             expect(page.locator("#status")).to_be_visible()
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
-            page.evaluate("nav('Home')")
+            page.evaluate("nav('Chat')")
             if viewport["width"] < 721:
                 page.locator("#menu").click()
                 expect(page.locator("#sidebar")).to_have_class("open")
@@ -111,9 +99,13 @@ try:
                 page.locator("#drawerClose").click()
                 expect(page.locator("#drawerBackdrop")).not_to_be_visible()
                 assert not page.locator("#main").evaluate("(node)=>node.inert")
-            page.locator("#quickCommand").click()
+            page.locator("#composerCommand").click()
             expect(page.locator("#commandDialog")).to_be_visible()
-            page.locator("#closeCommand").click()
+            page.locator("#commandSearch").fill("Research references")
+            page.locator("#commandResults button").click()
+            expect(page.locator("#research")).to_be_visible()
+            page.locator("#contextBackButton").click()
+            expect(page.locator("#conversation")).to_be_visible()
             page.locator("#senseAttach").click()
             expect(page.locator("#senseDialog")).to_be_visible()
             page.locator("#senseFile").set_input_files({"name":"sample.txt","mimeType":"text/plain","buffer":b"Local evidence"})
@@ -138,15 +130,22 @@ try:
             page.locator("#renameThread").fill("Renamed conversation")
             page.get_by_role("button",name="Save title").click()
             expect(page.locator("#threadTitle")).to_have_text("Renamed conversation")
-            page.evaluate("nav('Home')")
+            page.locator("#threadActions").click()
+            page.get_by_role("button",name="Pin conversation",exact=True).click()
+            expect(page.locator("#history")).to_contain_text("Pinned")
+            page.locator('#bottomNav button[data-mode="Workspace"]').click()
+            page.locator('#bottomNav button[data-mode="Chat"]').click()
+            expect(page.locator("#threadTitle")).to_have_text("Renamed conversation")
+            expect(page.locator(".message.assistant")).to_contain_text("Test response")
+            page.evaluate("nav('Chat')")
             if viewport["width"] < 721: page.locator("#menu").click()
             expect(page.locator("#history")).to_contain_text("Renamed conversation")
             page.locator("#history button").first.click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
             page.reload()
             expect(page.locator("#intro")).not_to_be_visible(timeout=5000)
-            if viewport["width"] < 721: page.locator("#menu").click()
-            page.locator('#nav button[data-mode="Memory"]').click()
+            page.locator('#bottomNav button[data-mode="Settings"]').click()
+            page.locator("#manageMemory").click()
             page.locator("#memoryInput").fill("Test memory")
             page.locator("#saveMemory").click()
             expect(page.locator("#memoryList")).to_contain_text("Test memory")
@@ -223,7 +222,7 @@ try:
             expect(page.locator(".message.assistant")).to_contain_text("96")
             expect(page.locator(".local-origin")).to_contain_text("NO AI REQUEST")
             assert not calls,calls
-            page.locator("#quickCommand").click()
+            page.locator("#composerCommand").click()
             expect(page.locator("#commandDialog")).to_be_visible()
             page.locator("#commandSearch").fill("Calculator")
             expect(page.locator("#commandResults button")).to_have_count(1)

@@ -1,15 +1,7 @@
 "use strict";
 /* Presentation only. Reuses nav(), glyph(), status() and the existing composer. */
 window.SaarthiCelestial=(()=>{
-  const grid=$("celestialWorkspaceGrid"),notice=$("celestialProviderNotice"),prompt=$("prompt"),composer=$("composer");
-  const descriptions={Chat:"Think and create",Memory:"Remember context",Research:"Explore sources",Planning:"Turn goals into steps",Code:"Build and refine",Workspace:"Organize projects"};
-  for(const [name,icon] of modes.filter(item=>item[0]!=="Home")){
-    const card=button("",()=>nav(name));card.className="celestial-card";card.dataset.workspace=name;
-    const iconBox=el("span",undefined,"bento-icon");iconBox.append(glyph(icon));
-    const copy=el("span",undefined,"bento-copy");copy.append(el("strong",name),el("small",descriptions[name]));
-    const arrow=el("span","↗","bento-arrow");arrow.setAttribute("aria-hidden","true");
-    card.append(iconBox,copy,arrow);grid.append(card);
-  }
+  const notice=$("celestialProviderNotice"),prompt=$("prompt"),composer=$("composer");
   let dismissed=false,connectionReady=false,connectionLabel="Checking AI";
   function renderNotice(){
     const inChat=$("main").dataset.view==="conversation";

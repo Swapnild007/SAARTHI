@@ -13,6 +13,6 @@ function render(){clearTimeout(timer);dialog.dataset.stage=stage<0?"splash":"wel
 function next(){if(!dialog.open)return;if(stage<0){if(seen){finish();return}stage=0;render();return}if(stage<slides.length-1){stage++;render()}else finish()}
 function start(replay=false){clearTimeout(timer);stage=-1;if(replay)seen=false;if(!dialog.open)dialog.showModal();render()}
 $("introNext").addEventListener("click",next);$("skipIntro").addEventListener("click",finish);dialog.addEventListener("cancel",e=>{e.preventDefault();finish()});$("replayIntro").addEventListener("click",()=>{if($("send").disabled)return;closeMenu();start(true)});
-const bottom=$("bottomNav");const more=document.createElement("button");more.className="mobile-more";more.type="button";more.setAttribute("aria-label","All tools");const img=document.createElement("img");img.src="/assets/feather.svg";img.alt="";more.append(img,document.createTextNode("Tools"));more.addEventListener("click",()=>$("quickCommand").click());bottom.insertBefore(more,bottom.children[2]||null);const you=button("",()=>nav("Settings"));you.dataset.mode="Settings";you.append(glyph("memory"),el("span","You"));bottom.append(you);
+
 if(!seen)start();
 })();

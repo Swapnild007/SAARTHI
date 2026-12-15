@@ -9,12 +9,12 @@ jump.addEventListener("click",latest);
 window.addEventListener("scroll",update,{passive:true});window.addEventListener("resize",update,{passive:true});
 new MutationObserver(update).observe($("messages"),{childList:true});
 new MutationObserver(update).observe($("main"),{attributes:true,attributeFilter:["data-view"]});
-const draftKey="saarthi.draft.v1", artKey="saarthi.artwork.v1", prompt=$("prompt"), art=$("artworkFile"), homeArt=$("home").querySelector(".art img"), introArt=$("introCustomArtwork"), chatArt=$("chatArtwork"), original=homeArt.src;
+const draftKey="saarthi.draft.v1", artKey="saarthi.artwork.v1", prompt=$("prompt"), art=$("artworkFile"), introArt=$("introCustomArtwork"), chatArt=$("chatArtwork"), original=chatArt.src;
 let artVersion=0;
 function saveDraft(){try{if(prompt.value)localStorage.setItem(draftKey,prompt.value.slice(0,10000));else localStorage.removeItem(draftKey)}catch{}}
 try{prompt.value=localStorage.getItem(draftKey)||""}catch{}
 prompt.addEventListener("input",saveDraft);window.addEventListener("pagehide",saveDraft);
-function artwork(value){const valid=typeof value==="string"&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)&&value.length<2100000;if(!valid)return false;homeArt.src=value;chatArt.src=value;introArt.src=value;introArt.hidden=false;document.documentElement.dataset.customArt="true";return true}
+function artwork(value){const valid=typeof value==="string"&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)&&value.length<2100000;if(!valid)return false;chatArt.src=value;introArt.src=value;introArt.hidden=false;document.documentElement.dataset.customArt="true";return true}
 try{if(artwork(localStorage.getItem(artKey)))$("artworkStatus").textContent="Personal artwork loaded from this device."}catch{}
 art.addEventListener("change",async()=>{
  const chosen=art.files[0], version=++artVersion;if(!chosen)return;
@@ -29,6 +29,6 @@ art.addEventListener("change",async()=>{
  }catch(e){if(version===artVersion)$("artworkStatus").textContent="Artwork could not be saved: "+(e.name==="QuotaExceededError"?"device storage is full.":e.message||"unsupported or damaged image.")}
  finally{if(version===artVersion)art.value=""}
 });
-$("resetArtwork").addEventListener("click",()=>{artVersion++;try{localStorage.removeItem(artKey)}catch{}homeArt.src=original;chatArt.src=original;introArt.hidden=true;introArt.removeAttribute("src");delete document.documentElement.dataset.customArt;$("artworkStatus").textContent="Original artwork restored."});
+$("resetArtwork").addEventListener("click",()=>{artVersion++;try{localStorage.removeItem(artKey)}catch{}chatArt.src=original;introArt.hidden=true;introArt.removeAttribute("src");delete document.documentElement.dataset.customArt;$("artworkStatus").textContent="Original artwork restored."});
 return {latest,update,saveDraft};
 })();
