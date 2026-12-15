@@ -5,9 +5,9 @@ window.SaarthiCelestial=(()=>{
   let dismissed=false,connectionReady=false,connectionLabel="Checking AI";
   function renderNotice(){
     const inChat=$("main").dataset.view==="conversation";
-    const needsSetup=connectionLabel==="Local tools available"||connectionLabel==="Connection unavailable";
+    const needsSetup=connectionLabel==="Local tools available"||connectionLabel==="Connection unavailable"||connectionLabel==="Offline knowledge";
     notice.hidden=!(inChat&&needsSetup&&!connectionReady&&!dismissed);
-    $("celestialProviderText").textContent=connectionLabel==="Connection unavailable"?"Connection unavailable · Local tools available":"AI setup required · Local tools available";
+    $("celestialProviderText").textContent=connectionLabel==="Offline knowledge"?"Offline · Search saved knowledge":connectionLabel==="Connection unavailable"?"Connection unavailable · Local tools available":"AI setup required · Local tools available";
   }
   function updateConnection(ready,label){
     if(connectionReady&&!ready)dismissed=false;

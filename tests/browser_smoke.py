@@ -12,7 +12,7 @@ try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
         for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
-            context=browser.new_context(viewport=viewport,reduced_motion="reduce")
+            context=browser.new_context(viewport=viewport,reduced_motion="reduce",service_workers="block")
             page=context.new_page()
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
@@ -20,7 +20,11 @@ try:
                 import json
                 payload=route.request.post_data_json
                 assert payload["stream"] is True
-                events=[{"type":"plan","intent":"Chat","steps":["Select model","Generate answer","Validate stream"]},{"type":"attempt","provider":"openrouter","model":"openrouter/free"},{"type":"delta","text":"Test "},{"type":"delta","text":"response"},{"type":"done","reply":"Test response","provider":"openrouter","model":"fixture-model","intent":"Chat","sources":[]}]
+                if "escalation target" in payload["message"]:
+                    assert len(payload["rag"])==1 and payload["rag"][0]["title"]=="Fixture policy"
+                else:
+                    assert payload["rag"]==[]
+                events=[{"type":"plan","intent":"Chat","steps":["Select model","Generate answer","Validate stream"]},{"type":"attempt","provider":"openrouter","model":"openrouter/free"},{"type":"delta","text":"Test "},{"type":"delta","text":"response"},{"type":"done","reply":"Test response","provider":"openrouter","model":"fixture-model","intent":"Chat","sources":[],"rag":{"passages":[{"id":"R1",**p,"cited":False} for p in payload["rag"]],"citation_status":"no_markers"} if payload["rag"] else None}]
                 route.fulfill(status=200,content_type="application/x-ndjson",body="\n".join(json.dumps(x) for x in events)+"\n")
             page.route("**/api/chat",fixture_chat)
             page.goto("http://127.0.0.1:8765/")
@@ -40,7 +44,7 @@ try:
             assert page.locator("#bottomNav button").all_text_contents()==["Chat","Workspace","Settings"]
             expect(page.locator("#status")).to_be_visible()
             page.evaluate("document.fonts.ready")
-            assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
+            assert page.evaluate("async()=>{const f=await document.fonts.load('16px Saarthi Devanagari','ज्ञान');return f.length>0&&document.fonts.check('16px Saarthi Devanagari','ज्ञान')}")
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
             for control in ["#composerCommand","#senseAttach","#send"]:
@@ -78,6 +82,18 @@ try:
             expect(page.locator("#memory")).to_be_visible()
             page.locator("#openKnowledge").click()
             expect(page.locator("#knowledge")).to_be_visible()
+            page.locator("#ragImport summary").click()
+            page.locator("#ragName").fill("Fixture policy")
+            page.locator("#ragText").fill("The fictional escalation target is 17 minutes. Escalate via the approved route.")
+            page.locator("#ragApprove").check()
+            page.locator("#ragForm button").click()
+            expect(page.locator("#ragDocuments")).to_contain_text("Fixture policy")
+            page.locator("#ragQuery").fill("escalation target")
+            page.locator("#ragSearch").click()
+            expect(page.locator("#ragResults")).to_contain_text("17 minutes")
+            page.locator("#ragEnabled").check()
+            assert page.evaluate("SaarthiRag.context('escalation target')[0].text").startswith("The fictional")
+            assert page.evaluate("SaarthiRag.context('unmatched xyz').length")==0
             page.locator("#contextBackButton").click()
             expect(page.locator("#memory")).to_be_visible()
             page.locator("#contextBackButton").click()
@@ -89,7 +105,7 @@ try:
                 assert head.evaluate("(e)=>getComputedStyle(e).borderBottomStyle")=="solid"
                 assert head.evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="0px"
                 assert head.evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgba(0, 0, 0, 0)"
-                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),screen
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(screen,page.evaluate("Array.from(document.querySelectorAll('section:not([hidden]) *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>[e.id,e.className,e.getBoundingClientRect().right])"))
             page.evaluate("nav('Chat')")
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator(".conversation-head")).not_to_be_visible()
@@ -128,11 +144,12 @@ try:
             page.reload()
             expect(page.locator("#intro")).not_to_be_visible()
             expect(page.locator("#prompt")).to_have_value("draft survives refresh")
-            page.locator("#prompt").fill("Hello SAARTHI")
+            page.locator("#prompt").fill("What is the escalation target?")
             page.locator("#send").click()
             expect(page.locator(".message.assistant")).to_contain_text("Test response")
             expect(page.locator(".assistant-author")).to_contain_text("SAARTHI")
             expect(page.locator(".assistant-author")).to_contain_text("fixture-model")
+            expect(page.locator(".rag-evidence summary")).to_contain_text("1 retrieved passages")
             expect(page.locator(".bodh-stream")).to_have_count(0)
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
             assert page.locator("#chatComposer").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
