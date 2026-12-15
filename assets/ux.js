@@ -25,7 +25,7 @@ art.addEventListener("change",async()=>{
   if(version!==artVersion)return;
   if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value))throw Error("Invalid image.");
   localStorage.setItem(artKey,value);artwork(value);
-  $("artworkStatus").textContent="Personal artwork saved on this device. Home and welcome updated.";
+  $("artworkStatus").textContent="Personal artwork saved on this device. Chat and welcome updated.";
  }catch(e){if(version===artVersion)$("artworkStatus").textContent="Artwork could not be saved: "+(e.name==="QuotaExceededError"?"device storage is full.":e.message||"unsupported or damaged image.")}
  finally{if(version===artVersion)art.value=""}
 });
