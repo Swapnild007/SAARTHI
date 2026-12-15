@@ -53,3 +53,6 @@ The visual system is an additive, locally hosted layer: assets/celestial-tokens.
 
 ## Unified experience
 Three primary destinations (Chat, Workspace, Settings), one responsive navigation element, and a conversation-only sidebar. Chat is the default; the legacy Home navigation aliases a new Chat. Primary Chat resumes the active conversation. Projects, Plans and Code use a shared contextual selector; Memory and Knowledge are subordinate to Settings; reference lookup is in the composer tool menu. All existing local records and API routes are retained. Optional pinned thread metadata is backward compatible. No migration of provider keys or local data. The cinematic artwork is retained in onboarding and the Living Core, not a separate Home page.
+
+## Liquid Porcelain / Titanium Noir
+The approved generated brand artwork is cropped to its emblem and optimized as a locally hosted 120×101 WebP (2,106 bytes); no external image service. New light appearance is default, dark appearance is saved in a separate preference, and the original custom artwork preference is retained. Existing routes, providers, local tools, state and navigation remain intact. The theme uses a final presentation stylesheet above the previous layers. No dependencies added.

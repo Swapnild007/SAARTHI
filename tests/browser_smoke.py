@@ -34,6 +34,15 @@ try:
             expect(page.locator("#chatComposer #prompt")).to_be_visible()
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator("#home")).to_have_count(0)
+            expect(page.locator("#chatArtwork")).to_have_attribute("src","/assets/brand-mark.webp")
+            assert page.locator("html").get_attribute("data-appearance")=="light"
+            page.locator("#themeToggle").click()
+            assert page.locator("html").get_attribute("data-appearance")=="dark"
+            page.reload()
+            expect(page.locator("#intro")).not_to_be_visible()
+            assert page.locator("html").get_attribute("data-appearance")=="dark"
+            page.locator("#themeToggle").click()
+            assert page.locator("html").get_attribute("data-appearance")=="light"
             expect(page.locator("#celestialWorkspaceGrid")).to_have_count(0)
             expect(page.locator("#nav")).to_have_count(0)
             expect(page.locator("#bottomNav button")).to_have_count(3)
@@ -52,10 +61,9 @@ try:
             assert page.locator("#composer").get_attribute("data-draft")=="true"
             page.locator("#prompt").fill("")
             assert page.locator("#composer").get_attribute("data-draft")=="false"
-            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="none"
+            assert page.locator("#porcelainCanvas").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
-            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-drift"
-            assert page.locator(".core-orbit").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-orbit"
+            assert page.locator("#porcelainCanvas").evaluate("(e)=>getComputedStyle(e).animationName")=="porcelain-breathe"
             page.emulate_media(reduced_motion="reduce")
             page.locator('#bottomNav button[data-mode="Workspace"]').click()
             expect(page.locator("#workspace")).to_be_visible()
@@ -82,7 +90,7 @@ try:
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator(".conversation-head")).not_to_be_visible()
             expect(page.locator("#suggestions button")).to_have_count(2)
-            expect(page.locator(".living-core .core-orbit")).to_have_count(3)
+            expect(page.locator(".living-core .core-orbit")).to_have_count(0)
             expect(page.locator("#suggestions .starter-icon")).to_have_count(2)
             expect(page.locator("#celestialProviderNotice")).to_be_visible()
             page.locator("#celestialProviderDismiss").click()
@@ -94,7 +102,7 @@ try:
                 page.locator("#menu").click()
                 expect(page.locator("#sidebar")).to_have_class("open")
                 expect(page.locator("#drawerBackdrop")).to_be_visible()
-                assert page.locator("#bottomNav").evaluate("(e)=>getComputedStyle(e).borderRadius")=="23px"
+                assert page.locator("#bottomNav").evaluate("(e)=>getComputedStyle(e).borderRadius")=="18px"
                 assert page.locator("#sidebar").evaluate("(e)=>getComputedStyle(e).backdropFilter")=="blur(24px)"
                 page.locator("#drawerClose").click()
                 expect(page.locator("#drawerBackdrop")).not_to_be_visible()
