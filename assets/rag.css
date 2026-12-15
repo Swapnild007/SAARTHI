@@ -3,3 +3,5 @@
 #knowledge,.rag-library,.rag-library>* ,#ragForm,#ragForm>* ,.rag-source,.rag-source>* ,.rag-passage,.rag-evidence{min-width:0;max-width:100%;box-sizing:border-box}.rag-library{grid-template-columns:minmax(0,1fr)}#ragForm,.rag-source{grid-template-columns:minmax(0,1fr)}#ragFile,#ragName,#ragText,#ragQuery{width:100%;min-width:0;max-width:100%}#ragForm details,#ragDocuments,#ragResults{min-width:0;overflow-wrap:anywhere}.rag-source pre,.rag-passage pre{width:100%;min-width:0}#offlineStatus{font-size:12px;color:var(--accent)}
 
 #packManager{min-width:0;max-width:100%;overflow-wrap:anywhere}#packManager>*:not(summary){margin-block:8px}#packFile{width:100%;min-width:0;max-width:100%}#packPreview{padding:8px 0}#packPreview p{margin:5px 0;font-size:12px}#packStatus{color:var(--accent)}#packList h4{margin:8px 0}
+
+#localIntelligence{min-width:0;overflow-wrap:anywhere}#localIntelligence progress{width:100%;accent-color:var(--accent)}#localIntelligence button{max-width:100%;white-space:normal}#localStatus,#localResult{font-size:13px;white-space:pre-wrap;color:var(--secondary)}
