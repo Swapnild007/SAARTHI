@@ -52,11 +52,21 @@ try:
             assert page.locator("#composer").get_attribute("data-draft")=="true"
             page.locator("#prompt").fill("")
             assert page.locator("#composer").get_attribute("data-draft")=="false"
-            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="none"
+            expect(page.locator("#celestialCanvas")).to_have_count(0)
+            assert page.locator("#chatArtwork").get_attribute("src")=="/assets/brand-emblem.webp"
+            assert page.locator("html").get_attribute("data-appearance")=="light"
+            assert page.locator("body").evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgb(245, 246, 247)"
+            assert page.locator(".brand-presence").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
-            assert page.locator(".ambient-glow").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-drift"
-            assert page.locator(".core-orbit").first.evaluate("(e)=>getComputedStyle(e).animationName")=="celestial-orbit"
+            assert page.locator(".brand-presence").evaluate("(e)=>getComputedStyle(e).animationName")=="porcelain-arrival"
             page.emulate_media(reduced_motion="reduce")
+            page.locator("#themeToggle").click()
+            assert page.locator("html").get_attribute("data-appearance")=="dark"
+            assert page.locator("body").evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgb(21, 25, 28)"
+            page.reload()
+            assert page.locator("html").get_attribute("data-appearance")=="dark"
+            page.locator("#themeToggle").click()
+            assert page.locator("html").get_attribute("data-appearance")=="light"
             page.locator('#bottomNav button[data-mode="Workspace"]').click()
             expect(page.locator("#workspace")).to_be_visible()
             page.locator('#workspaceTabs button[data-mode="Planning"]').click()
@@ -82,7 +92,7 @@ try:
             expect(page.locator("#chatWelcome")).to_be_visible()
             expect(page.locator(".conversation-head")).not_to_be_visible()
             expect(page.locator("#suggestions button")).to_have_count(2)
-            expect(page.locator(".living-core .core-orbit")).to_have_count(3)
+            expect(page.locator(".brand-presence #chatArtwork")).to_be_visible()
             expect(page.locator("#suggestions .starter-icon")).to_have_count(2)
             expect(page.locator("#celestialProviderNotice")).to_be_visible()
             page.locator("#celestialProviderDismiss").click()
@@ -183,6 +193,7 @@ try:
             assert page.locator("#chatArtwork").get_attribute("src").startswith("data:image/png;")
             page.locator("#resetArtwork").click()
             assert page.locator("html").get_attribute("data-custom-art") is None
+            assert page.locator("#chatArtwork").get_attribute("src").endswith("/assets/brand-emblem.webp")
             page.locator("#senseCheck").click()
             # Exercise actual WebCrypto vault on both viewports, without real provider credentials.
             fake_key="sk-or-v1-"+"b"*64
