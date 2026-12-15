@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),P=require("../assets/resource-policy.js");
+assert.equal(P.profile("balanced").tokens,192);
+assert.equal(P.decide({mode:"performance",battery:{level:.15,charging:false}}).tokens,96);
+assert.equal(P.decide({battery:{level:.1,charging:false}}).ok,false);
+assert.equal(P.decide({battery:{level:.1,charging:true}}).ok,true);
+assert.equal(P.decide({hidden:true}).ok,false);
+assert.equal(P.decide({mode:"eco",lastEnd:100,now:101}).remaining,11999);
+assert.equal(P.decide({mode:"balanced",lastEnd:100,now:5100}).ok,true);
+assert.equal(P.decide({mode:"invalid"}).tokens,192);
+console.log("KAVACH resource policy tests passed");

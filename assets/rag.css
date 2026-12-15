@@ -5,3 +5,5 @@
 #packManager{min-width:0;max-width:100%;overflow-wrap:anywhere}#packManager>*:not(summary){margin-block:8px}#packFile{width:100%;min-width:0;max-width:100%}#packPreview{padding:8px 0}#packPreview p{margin:5px 0;font-size:12px}#packStatus{color:var(--accent)}#packList h4{margin:8px 0}
 
 #localIntelligence{min-width:0;overflow-wrap:anywhere}#localIntelligence progress{width:100%;accent-color:var(--accent)}#localIntelligence button{max-width:100%;white-space:normal}#localStatus,#localResult{font-size:13px;white-space:pre-wrap;color:var(--secondary)}
+
+html[data-local-computing=true] .brand-presence,html[data-local-computing=true] .brand-presence *,html[data-local-computing=true] #thinking,html[data-local-computing=true] #thinking *{animation:none!important;transition:none!important}#localMetrics,#localResource{font-size:12px;overflow-wrap:anywhere}
