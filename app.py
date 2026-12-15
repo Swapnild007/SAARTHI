@@ -12,6 +12,7 @@ import httpx
 import wisdom
 import bodh
 import rag
+from rag import Passage as RagPassage
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -136,7 +137,7 @@ class Chat(bodh.Options):
     mode: Literal["Chat", "Research", "Planning", "Code"] = "Chat"
     conversation: list[Message] = Field(default_factory=list, max_length=12)
     memory: list[str] = Field(default_factory=list, max_length=10)
-    rag: list[rag.Passage] = Field(default_factory=list, max_length=5)
+    rag: list[RagPassage] = Field(default_factory=list, max_length=5)
 
 MODE = {
     "Chat": "Be a thoughtful, practical conversational partner.",
