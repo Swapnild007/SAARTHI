@@ -65,5 +65,5 @@ window.SaarthiLocal=(()=>{
    try{const d=await request("generate",{messages:built.messages,maxTokens:256},text=>window.SaarthiBodh.delta(text));const refs=new Set((d.reply.match(/\[R\d+\]/g)||[]).map(s=>s.slice(1,-1))),ids=new Set(built.evidence.map(x=>x.id));return {reply:d.reply,provider:"device",model:MODEL,rag:built.evidence.length?{method:"device-bm25",passages:built.evidence.map(p=>({...p,cited:refs.has(p.id)})),citation_status:[...refs].some(x=>!ids.has(x))?"unknown_marker":refs.size?"markers_present":"no_markers"}:undefined}}
    finally{signal.removeEventListener("abort",abort);queueMicrotask(sync)}
  }
- sync();if(selected())health();return {selected,loaded,generate};
+ sync();if(selected())health();return {selected,loaded,generate,refresh:sync};
 })();

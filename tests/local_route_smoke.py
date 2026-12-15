@@ -37,6 +37,20 @@ try:
         expect(page.locator(".message.assistant").last).to_contain_text("Fixture generated violet 731")
         expect(page.locator(".rag-evidence")).to_contain_text("retrieved passages")
         assert not cloud,cloud
+        assert page.evaluate("thread().messages.every(m=>m.privateDevice===true)")
+        page.evaluate("nav('Settings')")
+        expect(page.locator("#localUnload")).to_be_enabled()
+        page.locator("#localRoute").select_option("cloud")
+        page.evaluate("resumeChat()")
+        captured=[]
+        def cloud_fixture(route):
+            captured.append(route.request.post_data_json)
+            route.fulfill(status=503,content_type="application/json",body='{"ok":false,"detail":"fixture stopped"}')
+        page.route("**/api/chat",cloud_fixture)
+        page.locator("#prompt").fill("A cloud-only followup")
+        page.locator("#send").click()
+        expect(page.locator("#error")).to_contain_text("fixture stopped")
+        assert captured and captured[0]["conversation"]==[],captured
         assert not errors,errors
         browser.close()
 finally:
