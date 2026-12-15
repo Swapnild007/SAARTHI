@@ -92,8 +92,8 @@ try:
             page.locator("#ragSearch").click()
             expect(page.locator("#ragResults")).to_contain_text("17 minutes")
             page.locator("#ragEnabled").check()
-            assert page.evaluate("SaarthiRag.context('escalation target')[0].text").startswith("The fictional")
-            assert page.evaluate("SaarthiRag.context('unmatched xyz').length")==0
+            assert page.evaluate("SaarthiRag.context('escalation target').then(x=>x[0].text)").startswith("The fictional")
+            assert page.evaluate("SaarthiRag.context('unmatched xyz').then(x=>x.length)")==0
             page.locator("#contextBackButton").click()
             expect(page.locator("#memory")).to_be_visible()
             page.locator("#contextBackButton").click()
