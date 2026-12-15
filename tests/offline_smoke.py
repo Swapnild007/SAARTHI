@@ -25,7 +25,7 @@ try:
         page.locator("#ragText").fill("Zorvex reference code is violet 731.")
         page.locator("#ragForm button").click()
         expect(page.locator("#ragDocuments")).to_contain_text("Private offline note")
-        assert page.evaluate("SaarthiRag.context('Zorvex').length")==0
+        assert page.evaluate("SaarthiRag.context('Zorvex').then(x=>x.length)")==0
         context.set_offline(True)
         page.reload(wait_until="domcontentloaded")
         expect(page.locator("#chatComposer #prompt")).to_be_visible()
