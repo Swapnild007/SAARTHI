@@ -16,3 +16,6 @@ Evaluate a separately built Android module reusing upstream workspace-specific f
 2. Real physical WebGPU model: install once, disconnect, produce valid JSON for a representative coding task, apply/undo; record actual duration and battery/thermal impact. The current Qwen 0.5B is not certified as an agent.
 3. Native proof: build a reproducible APK with only the scoped tool set; test airplane-mode generation + workspace read/write + Python or Node tests on an arm64 device.
 4. Expand to multi-file retrieval, bounded iterative tool calls, verification and local Git; only after measured reliability. Remote push or web requests require explicit connectivity.
+
+### Terminal companion update
+The optional Termux/Linux companion now supports bounded repair loops, exact multi-file edits, Git patch review, and approved Python or Node tests. See [the setup guide](../assets/yantra-guide.txt). This path uses the local llama.cpp server directly. It does not embed AndroidHarness's Kotlin runtime. The native APK and hardware acceptance gates above remain open.

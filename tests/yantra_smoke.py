@@ -25,6 +25,12 @@ try:
         page.goto(URL+"/")
         page.locator("#skipIntro").click()
         page.evaluate("nav('Code')")
+        page.locator("#yantraCompanion summary").click()
+        for name in ("yantra_cli.py","yantra-guide.txt"):
+            link=page.locator(f'#yantraCompanion a[download="{name}"]')
+            expect(link).to_be_visible()
+            assert page.request.get(URL+link.get_attribute("href")).ok
+        page.locator("#yantraCompanion summary").click()
         page.locator("#codeEditor").fill("print(1)")
         page.locator("#yantraTask").fill("Change 1 to 2")
         page.locator("#yantraRequest").click()
