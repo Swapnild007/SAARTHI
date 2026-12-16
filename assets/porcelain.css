@@ -153,3 +153,10 @@ html[data-motion="off"] .brand-presence,html[data-motion="off"] #intro .intro-fe
 
 /* Accessible conversation options in both themes. */
 #threadActions{color:var(--text);background:var(--soft);border:1px solid var(--stroke);box-shadow:none;font-size:23px;font-weight:700;line-height:1;min-width:44px;min-height:44px;padding:7px 10px;border-radius:12px}#threadActions:hover{background:var(--accent-soft);color:var(--accent)}
+
+/* YANTRA review follows the existing Code Studio palette. */
+#yantraForm{display:grid;gap:8px;padding:12px;box-shadow:none}
+#yantraTask{width:100%;resize:vertical}
+#yantraForm .editor-bar,#yantraReview .editor-bar{flex-wrap:wrap}
+#yantraReview pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:240px;padding:12px;border:1px solid var(--stroke);border-radius:10px;background:var(--editor);color:var(--text);font-size:13px}
+#yantraStatus{overflow-wrap:anywhere}
