@@ -1,0 +1,40 @@
+YANTRA  |  Local multi-file coding
+
+Run the downloaded companion in Termux on Android or a Linux terminal. This is a separate Python program. The website never receives access to your terminal. The browser's WebLLM model cache cannot serve as a GGUF file.
+
+1. Prepare once while online
+
+Use a current Termux installation. Install Python 3.10+, Git, Node and llama.cpp. In Termux try
+
+  pkg install python git nodejs llama-cpp
+  command -v llama-server
+
+If your distribution lacks llama-server, follow the upstream Android instructions
+https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+
+Save yantra_cli.py in your home folder. Use the Android file picker to share the file with Termux or copy it from Downloads after granting storage access. Place a compatible, licensed coding GGUF model in your home folder as coder.gguf. The model is a separate download. Fit depends on available memory. Keep the Git project in private storage. Install project dependencies before disconnecting.
+
+2. Start a local model in one terminal
+
+  llama-server -m "$HOME/coder.gguf" --alias yantra --host 127.0.0.1 --port 8080 -c 4096 -t 2
+
+Use only your own trusted local server. Other local apps may reach a loopback port. Stop the server with Ctrl+C after use. Start with short inputs. Reduce file selection if context is exceeded. Stop when the device is hot. The CLI has no temperature sensor or browser battery policy.
+
+3. Try a small project in a second terminal, with internet disconnected
+
+  mkdir -p "$HOME/yantra-demo"
+  cd "$HOME/yantra-demo"
+  git init
+  printf 'def add_one(x): return x - 1\n' > calc.py
+  printf 'from calc import add_one\nassert add_one(2) == 3\n' > check.py
+  python "$HOME/yantra_cli.py" --task "Fix add_one to add one. Leave check.py unchanged." --test check.py calc.py check.py
+
+The first two files are untracked in this demo. Inspect the result with cat calc.py and python check.py. For a real project review git status and git diff. Back up uncommitted work before use.
+
+4. Review
+
+Select existing, relative source paths only, up to 12 files and 12 KB total. Empty files may be prepared in advance. Include any imported local modules. No automatic file discovery, package installs or pushes. The model gets the selected files and test diagnostics. Avoid secrets. Only an exact unique edit is accepted.
+
+The optional --test runs one specified Python or JavaScript entry point in a temporary copy of the selected files. This is NOT a sandbox. The code can access other files and the network with your permissions. Review the complete code before typing RUN. Use airplane mode for disconnected work. Only run trusted projects. A failed check allows one repair by default. Use --rounds 1 for a single attempt or --rounds 3 for the maximum. A successful exit does not guarantee correct code or test coverage.
+
+Type APPLY only to accept the displayed patch. Any other reply declines it. Git applies the changes locally without staging or committing. The companion does not provide automatic undo. No server API, paid account or network connection beyond loopback is required once set up.

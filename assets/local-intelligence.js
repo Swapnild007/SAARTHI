@@ -76,5 +76,13 @@ window.SaarthiLocal=(()=>{
    try{const d=await request("generate",{messages:built.messages,maxTokens:P.profile(power).tokens},text=>window.SaarthiBodh.delta(text));const refs=new Set((d.reply.match(/\[R\d+\]/g)||[]).map(s=>s.slice(1,-1))),ids=new Set(built.evidence.map(x=>x.id));return {reply:d.reply,provider:"device",model:MODEL,rag:built.evidence.length?{method:"device-bm25",passages:built.evidence.map(p=>({...p,cited:refs.has(p.id)})),citation_status:[...refs].some(x=>!ids.has(x))?"unknown_marker":refs.size?"markers_present":"no_markers"}:undefined}}
    finally{signal.removeEventListener("abort",abort);queueMicrotask(sync)}
  }
- resource();sync();if(selected())health();return {selected,loaded,generate,refresh:sync};
+ async function proposeCodeEdit(messages,signal){
+   if(!selected()||!isLoaded)throw Error("Device model not loaded. No cloud fallback.");
+   if(signal.aborted)throw Error("Stopped");
+   const abort=()=>kill("Local coding request stopped; reload the saved model.");
+   signal.addEventListener("abort",abort,{once:true});
+   try{const d=await request("generate",{messages,maxTokens:P.profile(power).tokens});return d.reply}
+   finally{signal.removeEventListener("abort",abort);queueMicrotask(sync)}
+ }
+ resource();sync();if(selected())health();return {selected,loaded,generate,proposeCodeEdit,refresh:sync};
 })();
