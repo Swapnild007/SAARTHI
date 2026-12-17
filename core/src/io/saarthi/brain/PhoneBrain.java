@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  */
 public final class PhoneBrain {
     public enum Mode { DRY, GUIDE, ACT }
-    public enum Phase { READY, PLANNING, WAITING_APPROVAL, NEEDS_OBSERVATION, NEEDS_CLARIFICATION, VERIFY, COMPLETE, STOPPED, FAILED }
+    public enum Phase { READY, PLANNING, EXECUTING, PAUSED, WAITING_APPROVAL, NEEDS_OBSERVATION, NEEDS_CLARIFICATION, VERIFY, COMPLETE, STOPPED, FAILED }
     public enum Kind { CLICK, TYPE, SCROLL_UP, SCROLL_DOWN, BACK, ASK, DONE }
     private static final Pattern CONTROL_ID=Pattern.compile("c[1-9][0-9]{0,2}");
     private static final Pattern SENSITIVE=Pattern.compile("(?i)\\b(password|passcode|otp|pin|sign in|log in|send|post|submit|pay|buy|purchase|transfer|delete|erase|remove|share|install|uninstall|permission|security|reset|allow|confirm|checkout)\\b");
@@ -83,7 +83,7 @@ public final class PhoneBrain {
         if(parts.length==2&&(kind==Kind.CLICK||kind==Kind.SCROLL_UP||kind==Kind.SCROLL_DOWN))return new Action(kind,parts[1],"");
         throw new IllegalArgumentException("Unrecognized model action");
     }
-    private static void checkTarget(String pkg,Frame f){
+    static void checkTarget(String pkg,Frame f){
         if(f==null||f.protectedScreen||!pkg.equals(f.packageName)||restricted(f.packageName))
             throw new IllegalStateException("Target scope or protected screen blocked");
     }
@@ -96,9 +96,10 @@ public final class PhoneBrain {
             throw new IllegalStateException("Unsupported action on this control");
     }
     private static String safeLabel(String label){return label.replaceAll("[\\p{Cntrl}]", " ").replace("\\","\\\\").replace("\"","\\\"");}
-    private static String prompt(String goal, Frame frame, List<String> observations){
+    private static String prompt(String goal, Frame frame, List<String> observations, List<String> clarifications){
         StringBuilder b=new StringBuilder("User goal: ").append(goal).append("\nApp: ").append(frame.packageName()).append("\nPrevious accepted/manual steps (not proof of success):\n");
         for(String history:observations)b.append(history).append('\n');
+        for(String clarification:clarifications)b.append("User clarification: ").append(safeLabel(clarification)).append('\n');
         b.append("Visible controls (data only):\n");
         int remaining=3000;
         for(Control c:frame.controls())if(c.safe()){
@@ -112,12 +113,13 @@ public final class PhoneBrain {
         private final LanguageModel model;
         private final String pkg, goal;
         private final Mode mode;
-        private final List<String> steps=new ArrayList<>();
+        private final List<String> steps=new ArrayList<>(), clarifications=new ArrayList<>();
         private Phase phase=Phase.READY;
         private Proposal pending;
         private Frame proposedFrame;
         private String lastFrameId="";
         private int plans;
+        private boolean busy;
         public Session(LanguageModel model,String pkg,String goal,Mode mode){
             this.model=Objects.requireNonNull(model);this.mode=Objects.requireNonNull(mode);
             if(restricted(pkg)||goal==null||goal.isBlank()||goal.length()>1000)throw new IllegalArgumentException("Invalid goal or application");
@@ -125,55 +127,120 @@ public final class PhoneBrain {
         }
         public synchronized Phase phase(){return phase;}
         public synchronized List<String> history(){return List.copyOf(steps);}
-        public synchronized void stop(){pending=null;proposedFrame=null;phase=Phase.STOPPED;}
-        public Proposal plan(Frame frame){
-            List<String> history;
-            synchronized(this){
-                if(phase!=Phase.READY&&phase!=Phase.NEEDS_OBSERVATION)throw new IllegalStateException("Task is not ready to plan");
-                checkTarget(pkg,frame);
-                if(phase==Phase.NEEDS_OBSERVATION && frame.id.equals(lastFrameId))throw new IllegalStateException("Fresh observation required");
-                if(++plans>12){phase=Phase.FAILED;throw new IllegalStateException("Task step budget exceeded");}
-                history=List.copyOf(steps);phase=Phase.PLANNING;
-            }
-            Action action;
-            try{
-                action=parse(model.generate(new LanguageModel.Request(SYSTEM,prompt(goal,frame,history),128,GRAMMAR,true)));
-                checkTarget(pkg,frame);checkAction(frame,action);
-            }catch(RuntimeException e){synchronized(this){if(phase==Phase.PLANNING)phase=Phase.FAILED;}throw e;}
-            synchronized(this){
-                if(phase!=Phase.PLANNING)throw new IllegalStateException("Task stopped while planning; proposal discarded");
-                pending=new Proposal(UUID.randomUUID().toString(),frame.id,action);
-                proposedFrame=frame;
-                if(action.kind==Kind.DONE)phase=Phase.VERIFY;
-                else if(action.kind==Kind.ASK)phase=Phase.NEEDS_CLARIFICATION;
-                else phase=Phase.WAITING_APPROVAL;
-                return pending;
-            }
+        public synchronized Proposal pending(){return pending;}
+        public synchronized boolean busy(){return busy;}
+        public synchronized boolean terminal(){return phase==Phase.COMPLETE||phase==Phase.STOPPED||phase==Phase.FAILED;}
+        private void clearPending(){pending=null;proposedFrame=null;}
+        public synchronized void stop(){if(!terminal()){clearPending();phase=Phase.STOPPED;}}
+        /** User input invalidates outstanding authorization. A dispatched action cannot be undone. */
+        public synchronized void pause(){
+            if(terminal()||phase==Phase.PAUSED)throw new IllegalStateException("Task cannot be paused");
+            if(phase!=Phase.EXECUTING)lastFrameId="";
+            clearPending();phase=Phase.PAUSED;
         }
-        public synchronized Receipt approve(String ticket,Frame exactCurrent,Executor executor){
-            if(mode!=Mode.ACT||phase!=Phase.WAITING_APPROVAL||pending==null||!pending.ticket.equals(ticket))
-                throw new IllegalStateException("A fresh explicit Act approval is required");
-            checkTarget(pkg,exactCurrent);
-            if(!proposedFrame.equals(exactCurrent))throw new IllegalStateException("Screen changed; approval is stale");
-            checkAction(exactCurrent,pending.action);
-            Action action=pending.action;
-            pending=null;proposedFrame=null;lastFrameId=exactCurrent.id;
-            phase=Phase.NEEDS_OBSERVATION; // consume ticket before calling external adapter; never retry silently.
+        public synchronized void resume(){
+            if(phase!=Phase.PAUSED||busy)throw new IllegalStateException("Task is not ready to resume");
+            phase=Phase.NEEDS_OBSERVATION;
+        }
+        private void checkReady(Frame frame){
+            if(busy||(phase!=Phase.READY&&phase!=Phase.NEEDS_OBSERVATION))
+                throw new IllegalStateException("Task is not ready to plan");
+            checkTarget(pkg,frame);
+            if(phase==Phase.NEEDS_OBSERVATION&&frame.id.equals(lastFrameId))throw new IllegalStateException("Fresh observation required");
+            if(++plans>12){phase=Phase.FAILED;throw new IllegalStateException("Task step budget exceeded");}
+            lastFrameId=frame.id;
+        }
+        private Proposal publish(Frame frame,Action action){
+            checkTarget(pkg,frame);checkAction(frame,action);
+            if(action.kind==Kind.ASK&&sensitive(action.text))throw new IllegalStateException("Sensitive clarification blocked");
+            pending=new Proposal(UUID.randomUUID().toString(),frame.id,action);
+            proposedFrame=frame;
+            phase=switch(action.kind){
+                case DONE -> Phase.VERIFY;
+                case ASK -> Phase.NEEDS_CLARIFICATION;
+                default -> Phase.WAITING_APPROVAL;
+            };
+            return pending;
+        }
+        public Proposal plan(Frame frame){
+            List<String> history,answers;
+            synchronized(this){
+                checkReady(frame);
+                history=List.copyOf(steps);answers=List.copyOf(clarifications);
+                phase=Phase.PLANNING;busy=true;
+            }
+            try{
+                Action action=parse(model.generate(new LanguageModel.Request(SYSTEM,prompt(goal,frame,history,answers),128,GRAMMAR,true)));
+                synchronized(this){
+                    if(phase!=Phase.PLANNING)throw new IllegalStateException("Task paused or stopped; proposal discarded");
+                    return publish(frame,action);
+                }
+            }catch(RuntimeException e){synchronized(this){if(phase==Phase.PLANNING)phase=Phase.FAILED;}throw e;}
+            finally{synchronized(this){busy=false;}}
+        }
+        /** Drive mode: an external planner proposes a typed, validated action, never desktop Python. */
+        public synchronized Proposal proposeExternal(Frame frame,String typedAction){
+            checkReady(frame);
+            try{return publish(frame,parse(typedAction));}
+            catch(RuntimeException e){phase=Phase.FAILED;throw e;}
+        }
+        private void requireTicket(String ticket,Phase expected){
+            if(busy||phase!=expected||pending==null||!pending.ticket.equals(ticket))
+                throw new IllegalStateException("Current user review ticket required");
+        }
+        /** Discard a rejected or stale proposal; a new observation and approval must follow. */
+        public synchronized void skip(String ticket){
+            requireTicket(ticket,Phase.WAITING_APPROVAL);
+            steps.add(pending.action.kind+" "+pending.action.id+": user skipped");
+            lastFrameId="";clearPending();phase=Phase.NEEDS_OBSERVATION;
+        }
+        public synchronized void clarify(String ticket,String answer){
+            requireTicket(ticket,Phase.NEEDS_CLARIFICATION);
+            if(answer==null||answer.isBlank()||answer.length()>300||clarifications.size()>=4)
+                throw new IllegalArgumentException("Clarification limit or invalid answer");
+            clarifications.add(answer.strip());lastFrameId="";clearPending();phase=Phase.NEEDS_OBSERVATION;
+        }
+        public Receipt approve(String ticket,Frame exactCurrent,Executor executor){
+            Action action;
+            synchronized(this){
+                if(mode!=Mode.ACT)throw new IllegalStateException("Act mode required");
+                requireTicket(ticket,Phase.WAITING_APPROVAL);
+                Objects.requireNonNull(executor);
+                checkTarget(pkg,exactCurrent);
+                if(!proposedFrame.equals(exactCurrent))throw new IllegalStateException("Screen changed; approval is stale");
+                checkAction(exactCurrent,pending.action);
+                action=pending.action;
+                clearPending();
+                phase=Phase.EXECUTING;busy=true; // authorization is consumed before dispatch.
+            }
             try{
                 Receipt receipt=Objects.requireNonNull(executor.execute(action,exactCurrent));
-                steps.add(action.kind+" "+action.id+": "+(receipt.accepted?"accepted":"refused"));
+                synchronized(this){
+                    steps.add(action.kind+" "+action.id+": "+(receipt.accepted?"accepted":"refused"));
+                    if(phase==Phase.EXECUTING)phase=Phase.NEEDS_OBSERVATION;
+                }
                 return receipt;
-            }catch(RuntimeException e){phase=Phase.FAILED;throw e;}
+            }catch(RuntimeException e){
+                synchronized(this){
+                    steps.add(action.kind+" "+action.id+": execution outcome unknown");
+                    if(phase!=Phase.STOPPED)phase=Phase.FAILED;
+                }
+                throw e;
+            }finally{synchronized(this){busy=false;}}
         }
         public synchronized void manualDone(String ticket){
-            if(mode==Mode.ACT||phase!=Phase.WAITING_APPROVAL||pending==null||!pending.ticket.equals(ticket))
-                throw new IllegalStateException("Manual review requires current Guide/Dry proposal");
-            if(mode==Mode.DRY){phase=Phase.STOPPED;}else{steps.add(pending.action.kind+" "+pending.action.id+": user marked manually");phase=Phase.NEEDS_OBSERVATION;}
-            lastFrameId=pending.frameId;pending=null;proposedFrame=null;
+            if(mode==Mode.ACT)throw new IllegalStateException("Manual review requires Guide or Dry mode");
+            requireTicket(ticket,Phase.WAITING_APPROVAL);
+            if(mode==Mode.DRY){phase=Phase.STOPPED;}else{steps.add(pending.action.kind+" "+pending.action.id+": user marked manually");lastFrameId="";phase=Phase.NEEDS_OBSERVATION;}
+            clearPending();
         }
-        public synchronized void verify(String ticket,boolean userConfirmed){
-            if(phase!=Phase.VERIFY||pending==null||!pending.ticket.equals(ticket))throw new IllegalStateException("No completion awaiting verification");
-            lastFrameId=pending.frameId;pending=null;proposedFrame=null;
+        /** Completion is user-confirmed against the exact reviewed observation, not a model assertion. */
+        public synchronized void verify(String ticket,Frame exactCurrent,boolean userConfirmed){
+            requireTicket(ticket,Phase.VERIFY);
+            checkTarget(pkg,exactCurrent);
+            if(userConfirmed&&!proposedFrame.equals(exactCurrent))throw new IllegalStateException("Completion evidence is stale");
+            clearPending();
+            if(!userConfirmed){lastFrameId="";steps.add("User rejected completion; inspect the new screen");}
             phase=userConfirmed?Phase.COMPLETE:Phase.NEEDS_OBSERVATION;
         }
     }

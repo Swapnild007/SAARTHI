@@ -45,7 +45,7 @@ public final class BrainContractTest {
         reject(()->act.plan(f),"fresh observation");
         var completion=act.plan(frame("two"));
         check(act.phase()==Phase.VERIFY,"DONE requires evidence");
-        act.verify(completion.ticket(),true);
+        act.verify(completion.ticket(),frame("two"),true);
         check(act.phase()==Phase.COMPLETE,"user verified");
         var guide=new Session(new StubModel("CLICK c1"),"com.example.notes","Open notes",Mode.GUIDE);
         var gp=guide.plan(f);

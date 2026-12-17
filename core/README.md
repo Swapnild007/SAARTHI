@@ -47,7 +47,7 @@ The smoke model is [stories260K.gguf](https://huggingface.co/ggml-org/tiny-llama
 intelligence. The separate instruction test uses
 [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf)
 (Apache-2.0, 491 MB) and tests selecting the correct known control in a
-synthetic screen. Both downloads are verified against the published SHA-256.
+synthetic screen, then selecting two successive controls in a stateful simulated Notes app. Both downloads are verified against the published SHA-256.
 
 Neither weights nor a dummy model are embedded in the application. A 0.5B
 model is only a starting point, not comparable to a large frontier model.
@@ -63,6 +63,7 @@ With a Java 17 JDK, CMake, C++ toolchain and the initial dependency download:
 mkdir -p out/classes
 javac --release 17 -d out/classes $(find core/src core/tests -name '*.java')
 java -cp out/classes io.saarthi.brain.BrainContractTest
+java -cp out/classes io.saarthi.brain.SkyDiveEngineTest
 cmake -S core/native -B out/native -DCMAKE_BUILD_TYPE=Release
 cmake --build out/native --target saarthi_inference --parallel 2
 java -Djava.library.path=out/native -cp out/classes io.saarthi.brain.CoreCli answer /absolute/path/to/instruction.gguf "Explain binary search"
@@ -86,7 +87,41 @@ the later result; native decoding is time-bounded, not immediately interrupted
 by Java stop. No unauthorized data collection, hidden execution, remote control,
 or automatic risky action is part of the core.
 
-Still to implement before the full product: robust multi-step real screen
-benchmarks, Android native cross-build/device benchmarks, multimodal screenshot
-reading with an actual vision-language model, authorized platform tools and
-MCP lifecycle/transport integration. No claims of complete openSkydive parity.
+## openSkydive task lifecycle adaptation
+
+The portable `SkyDiveEngine` implements the single-task ownership and separate
+handoff/drive concepts from upstream
+[session.py](https://github.com/ThinkFlowLab/openSkydive/blob/a4738ad1bc01ba22d5305ee55565b77ed58a9e69/bridge/openskydive_bridge/session.py)
+and [mcp_server.py](https://github.com/ThinkFlowLab/openSkydive/blob/a4738ad1bc01ba22d5305ee55565b77ed58a9e69/bridge/openskydive_bridge/mcp_server.py).
+The Java implementation is independently authored; it is not a port of the
+upstream Python SDK or an interoperable MCP server.
+
+- Handoff: `runTask`, then `next` for each local-model proposal.
+- Drive: a restricted local `Driver` exposes `begin`, `observe`, `act`,
+  `finish`, `taskStatus` and `stop`. `act` accepts one typed action rather
+  than Python and never dispatches. `finish` requests user verification.
+- Only the trusted host holds approval, clarification, skip, pause/resume,
+  verification and the platform interface. No network endpoint is exposed.
+- A skipped action, declined completion or clarification can recover through a
+  new observation even when screen content has not changed. A dispatch must
+  invalidate the screen revision, including refused dispatches. Drive
+  observations are invalidated on pause, clarification and manual review.
+- The adapter must assign trustworthy revision IDs, capture the current
+  selected app on each observe, reject protected screens and atomically
+  recheck the expected frame at dispatch. Its callbacks must be thread-safe
+  and time-bounded. Screen safety filters are heuristic, not redaction guarantees.
+- Stop/pause invalidates unconsumed tickets and late model results. A dispatch
+  already authorized may finish (cannot undo it); the receipt is accounted
+  for, the task cannot be restarted while it is busy, and there is no silent
+  retry of an uncertain outcome. Actual user-input monitoring and cancellation
+  are future platform-adapter work.
+- The simulated Notes adapter can refuse, change revision, open an editor and
+  edit text; contract tests exercise recovery and both routes. A separate
+  real-model benchmark tests two successive proposals on the simulated adapter,
+  never actual Android interaction.
+
+Still to implement before the full product: actual screenshot-based visual
+understanding using a vision-language model, physical Android observation and
+execution adapter integration, native phone memory/thermal benchmarks,
+autonomous coding workspace tools, and MCP transport/protocol interoperability.
+No claims of complete openSkydive parity.
