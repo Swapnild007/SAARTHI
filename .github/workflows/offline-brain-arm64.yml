@@ -1,0 +1,51 @@
+name: Offline Brain ARM64
+on:
+  push:
+    paths:
+      - 'core/native/**'
+      - '.github/workflows/offline-brain-arm64.yml'
+  pull_request:
+    paths:
+      - 'core/native/**'
+      - '.github/workflows/offline-brain-arm64.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Provision Android NDK only
+        run: sdkmanager "ndk;27.0.12077973"
+      - name: Cross-compile offline brain for ARM64
+        run: |
+          cmake -S core/native -B /tmp/saarthi-arm64 -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static
+          cmake --build /tmp/saarthi-arm64 --target saarthi_inference --parallel 2
+      - name: Verify architecture and JNI exports
+        run: |
+          LIB=/tmp/saarthi-arm64/libsaarthi_inference.so
+          readelf -h "$LIB" | grep AArch64
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeOpen
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeGenerate
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeClose
+          sha256sum "$LIB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAARTHI-core-arm64-native
+          path: /tmp/saarthi-arm64/libsaarthi_inference.so
+          if-no-files-found: error
+          retention-days: 14
