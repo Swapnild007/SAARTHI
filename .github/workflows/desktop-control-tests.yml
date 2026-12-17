@@ -1,0 +1,32 @@
+name: Desktop Control Integration
+on:
+  push:
+    paths:
+      - 'backend/desktop_control*'
+      - 'backend/tests/test_desktop_control.py'
+      - 'requirements-desktop.txt'
+      - 'backend/requirements.txt'
+      - '.github/workflows/desktop-control-tests.yml'
+  pull_request:
+    paths:
+      - 'backend/desktop_control*'
+      - 'backend/tests/test_desktop_control.py'
+      - 'requirements-desktop.txt'
+      - 'backend/requirements.txt'
+      - '.github/workflows/desktop-control-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  handoff-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-desktop.txt
+      - run: python -m unittest discover -s backend/tests -p test_desktop_control.py -v

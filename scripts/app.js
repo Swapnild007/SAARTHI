@@ -914,6 +914,7 @@ const appendConversation=(role,content,workProduct=null,showIntelligence=false)=
       '<button class="menu-option" data-new-root="true"><span class="menu-option-icon">＋</span><span><b>New conversation</b><small>Start with a clean Saarthi workspace.</small></span><span class="menu-option-arrow">›</span></button>'+
       '<button class="menu-option" data-history-root="true"><span class="menu-option-icon">☷</span><span><b>Conversation history</b><small>Search and reopen previous conversations.</small></span><span class="menu-option-arrow">›</span></button>'+
       '<button class="menu-option menu-option-featured" data-root-usage="true"><span class="menu-option-icon">◉</span><span><b>AI Usage</b><small>Live session tokens, requests and provider usage.</small></span><span class="menu-option-arrow">›</span></button>'+
+      '<button class="menu-option" data-desktop-root="true"><span class="menu-option-icon">◈</span><span><b>Desktop Control</b><small>Local computer-use tasks through openSkydive.</small></span><span class="menu-option-arrow">›</span></button>'+
       '<button class="menu-option" data-root-control="true"><span class="menu-option-icon">⌘</span><span><b>Control Center</b><small>Runtime, memory, voice, tools, security, privacy and appearance.</small></span><span class="menu-option-arrow">›</span></button>'+
     '</div></div>';
     closePickers();target.hidden=false;
@@ -922,6 +923,19 @@ const appendConversation=(role,content,workProduct=null,showIntelligence=false)=
     target.querySelector('[data-history-root]')?.addEventListener('click',()=>{closePickers();openHistory();});
     target.querySelector('[data-root-usage]')?.addEventListener('click',()=>{addActivity('AI Usage opened','Session telemetry');renderUsagePanel();});
     target.querySelector('[data-root-control]')?.addEventListener('click',renderControlCenter);
+    target.querySelector('[data-desktop-root]')?.addEventListener('click',renderDesktopSetup);
+  };
+  const renderDesktopSetup=()=>{
+    const target=$('#menuPicker');if(!target)return;
+    target.innerHTML='<div class="picker-panel menu-panel"><div class="picker-head"><div><div class="eyebrow">SAARTHI · LOCAL</div><h3>Desktop Control</h3></div><button class="picker-close" aria-label="Close">×</button></div><div class="menu-options">'+
+      '<button class="menu-option" data-desktop-open><span class="menu-option-icon">↗</span><span><b>Open local panel</b><small>Start the companion on your Windows, Mac or Linux desktop first. This opens a separate local tab.</small></span><span class="menu-option-arrow">›</span></button>'+
+      '<button class="menu-option" data-desktop-guide><span class="menu-option-icon">ⓘ</span><span><b>Installation and offline setup</b><small>Install openSkydive, connect a local model and enable MCP.</small></span><span class="menu-option-arrow">›</span></button>'+
+      '<button class="menu-option" data-desktop-back><span class="menu-option-icon">‹</span><span><b>Back to menu</b></span></button></div></div>';
+    closePickers();target.hidden=false;
+    target.querySelector('.picker-close')?.addEventListener('click',closePickers);
+    target.querySelector('[data-desktop-open]')?.addEventListener('click',()=>window.open('http://127.0.0.1:8765/','_blank','noopener,noreferrer'));
+    target.querySelector('[data-desktop-guide]')?.addEventListener('click',()=>window.open('https://github.com/Swapnild007/SAARTHI/blob/main/docs/DESKTOP-CONTROL.md','_blank','noopener,noreferrer'));
+    target.querySelector('[data-desktop-back]')?.addEventListener('click',renderMenuRoot);
   };
   const renderPicker=(type)=>{
     const target=$(type==='assistants'?'#assistantPicker':'#controlPicker');if(!target)return;

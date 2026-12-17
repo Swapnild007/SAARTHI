@@ -1,0 +1,3 @@
+# Optional local desktop companion; not installed by cloud deployments.
+-r backend/requirements.txt
+mcp>=1.29,<2
