@@ -32,6 +32,8 @@ jobs:
           mkdir -p /tmp/saarthi-tests
           javac -d /tmp/saarthi-tests app/src/main/java/io/saarthi/mobile/TaskPlan.java tests/TaskPlanTest.java
           java -cp /tmp/saarthi-tests TaskPlanTest
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Compile debug APK
