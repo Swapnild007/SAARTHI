@@ -115,6 +115,10 @@ upstream Python SDK or an interoperable MCP server.
   for, the task cannot be restarted while it is busy, and there is no silent
   retry of an uncertain outcome. Actual user-input monitoring and cancellation
   are future platform-adapter work.
+- Explicitly named, uniquely matching clickable labels provide a generic lexical
+  grounding hint (not a hard-coded app workflow or action authorization). The
+  initial real-model multi-step run failed: Qwen 0.5B chose the wrong first
+  control. The hint is an experimental correction, not proof of broad reasoning.
 - The simulated Notes adapter can refuse, change revision, open an editor and
   edit text; contract tests exercise recovery and both routes. A separate
   real-model benchmark tests two successive proposals on the simulated adapter,

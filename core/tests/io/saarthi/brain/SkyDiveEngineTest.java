@@ -124,6 +124,12 @@ public final class SkyDiveEngineTest {
         d.stop(protectedId);n.protectedScreen=false;
 
         var f=home("first");
+        check(PhoneBrain.explicitlyNamedClicks("Click New note, then click Save",f).stream().map(Control::id).toList().equals(List.of("c1")),"grounded visible explicit label");
+        check(PhoneBrain.explicitlyNamedClicks("Do not click New note",f).isEmpty(),"no hint for negated command");
+        check(PhoneBrain.explicitlyNamedClicks("Click Delete",f).isEmpty(),"no hint for sensitive control");
+        check(PhoneBrain.explicitlyNamedClicks("Click New notebook",f).isEmpty(),"no partial label match");
+        var duplicate=new Frame("duplicate",APP,false,List.of(new Control("c1","New note",true,false,false,false),new Control("c2","New note",true,false,false,false)));
+        check(PhoneBrain.explicitlyNamedClicks("Click New note",duplicate).size()==2,"duplicate label remains ambiguous");
         var slowSession=new Session(req->"CLICK c1",APP,"open",Mode.ACT);
         var a=slowSession.plan(f);
         CountDownLatch executed=new CountDownLatch(1), release=new CountDownLatch(1);

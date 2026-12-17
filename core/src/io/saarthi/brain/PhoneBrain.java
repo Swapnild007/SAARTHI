@@ -96,6 +96,23 @@ public final class PhoneBrain {
             throw new IllegalStateException("Unsupported action on this control");
     }
     private static String safeLabel(String label){return label.replaceAll("[\\p{Cntrl}]", " ").replace("\\","\\\\").replace("\"","\\\"");}
+    /**
+     * A narrow lexical grounding hint for explicitly named click controls. It
+     * applies to arbitrary labels, not known apps. It is not semantic reasoning
+     * and never authorizes an action. Ambiguous matches leave the model unassisted.
+     */
+    static List<Control> explicitlyNamedClicks(String goal,Frame frame){
+        List<Control> matches=new ArrayList<>();
+        String lower=goal.toLowerCase(Locale.ROOT);
+        for(Control c:frame.controls()){
+            if(!c.safe()||!c.clickable()||c.label().isBlank())continue;
+            String label=c.label().strip().toLowerCase(Locale.ROOT);
+            // Word boundaries prevent matching "Note" inside "Notebook".
+            Pattern named=Pattern.compile("(?:^\\s*|[,;.]\\s*(?:then\\s+)?|\\bthen\\s+)click\\s+"+Pattern.quote(label)+"(?![\\p{L}\\p{N}])");
+            if(named.matcher(lower).find())matches.add(c);
+        }
+        return List.copyOf(matches);
+    }
     private static String prompt(String goal, Frame frame, List<String> observations, List<String> clarifications){
         StringBuilder b=new StringBuilder("User goal: ").append(goal).append("\nApp: ").append(frame.packageName()).append("\nPrevious accepted/manual steps (not proof of success):\n");
         for(String history:observations)b.append(history).append('\n');
@@ -106,6 +123,13 @@ public final class PhoneBrain {
             String row=c.id()+" "+(c.clickable()?"clickable ":"")+(c.editable()?"editable ":"")+(c.scrollable()?"scrollable ":"")+"\""+safeLabel(c.label())+"\"\n";
             if(row.length()>remaining)break;
             b.append(row);remaining-=row.length();
+        }
+        List<Control> named=explicitlyNamedClicks(goal,frame);
+        if(named.size()==1){
+            Control c=named.get(0);
+            b.append("Grounding hint (not permission): the goal explicitly names visible clickable control ")
+                .append(c.id()).append(" \"").append(safeLabel(c.label())).append("\". ")
+                .append("If it is the next unfinished step, select that control. If unsure, ASK.\n");
         }
         return b.append("Next action:").toString();
     }
