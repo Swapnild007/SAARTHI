@@ -34,6 +34,9 @@ jobs:
           java -cp /tmp/saarthi-tests TaskPlanTest
       - name: Set up Android command-line tools
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Compile debug APK
