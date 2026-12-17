@@ -1,0 +1,140 @@
+// Original SAARTHI JNI adapter. API reference: llama.cpp v1.2.0 include/llama.h.
+// No networking, remotely supplied executable code, or tool execution.
+#include <jni.h>
+#include "llama.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+using Clock = std::chrono::steady_clock;
+std::once_flag backend;
+void fail(JNIEnv *env, const char *why) {
+    jclass cls = env->FindClass("java/lang/IllegalStateException");
+    if (cls) env->ThrowNew(cls, why);
+}
+std::string utf8(JNIEnv *env, jbyteArray arr) {
+    if (!arr) throw std::runtime_error("Missing inference input");
+    auto length=env->GetArrayLength(arr);
+    if(length>65536) throw std::runtime_error("Inference input too large");
+    std::string data(static_cast<size_t>(length),'\0');
+    env->GetByteArrayRegion(arr,0,length,reinterpret_cast<jbyte*>(data.data()));
+    if(env->ExceptionCheck())throw std::runtime_error("Cannot read inference input");
+    if(data.find('\0')!=std::string::npos)throw std::runtime_error("NUL in inference input");
+    return data;
+}
+bool timed_out(void *data) {
+    return Clock::now()>=*static_cast<const Clock::time_point*>(data);
+}
+std::string format_chat(const llama_model *model,const std::string &system,const std::string &prompt) {
+    const char *tmpl=llama_model_chat_template(model,nullptr);
+    if(!tmpl)throw std::runtime_error("Model has no supported chat template; use an instruction GGUF");
+    const llama_chat_message messages[]={{"system",system.c_str()},{"user",prompt.c_str()}};
+    int32_t length=llama_chat_apply_template(tmpl,messages,2,true,nullptr,0);
+    if(length<=0||length>65536)throw std::runtime_error("Unsupported model chat template");
+    std::vector<char> buf(static_cast<size_t>(length)+1);
+    int written=llama_chat_apply_template(tmpl,messages,2,true,buf.data(),static_cast<int32_t>(buf.size()));
+    if(written!=length)throw std::runtime_error("Chat template formatting failed");
+    return std::string(buf.data(),static_cast<size_t>(written));
+}
+void fill_batch(llama_batch_ext *batch,const llama_token *tokens,int count,int pos,bool output) {
+    llama_batch_ext_clear(batch);
+    for(int i=0;i<count;++i){
+        int32_t index=llama_batch_ext_add_token(batch,0,tokens[i]);
+        llama_pos p=pos+i;
+        llama_batch_ext_set_pos(batch,index,&p);
+    }
+    if(output)llama_batch_ext_set_output_logits(batch,count-1,true);
+}
+std::string inference(llama_model *model,const std::string &system,const std::string &user,
+                      const std::string &grammar,bool chat,int maxTokens,int context,int threads,int timeout) {
+    if(!model||maxTokens<1||maxTokens>512||context<256||context>4096||threads<1||threads>4||timeout<1000||timeout>180000)
+        throw std::runtime_error("Invalid model configuration");
+    auto deadline=Clock::now()+std::chrono::milliseconds(timeout);
+    std::string prompt=chat?format_chat(model,system,user):user;
+    auto vocab=llama_model_get_vocab(model);
+    int required=-llama_tokenize(vocab,prompt.data(),static_cast<int32_t>(prompt.size()),nullptr,0,true,chat);
+    if(required<=0||required>context-maxTokens)throw std::runtime_error("Prompt and output exceed the configured context");
+    std::vector<llama_token> tokens(static_cast<size_t>(required));
+    int n=llama_tokenize(vocab,prompt.data(),static_cast<int32_t>(prompt.size()),tokens.data(),required,true,chat);
+    if(n!=required)throw std::runtime_error("Tokenization failed");
+    auto cp=llama_context_default_params();
+    cp.n_ctx=context;cp.n_batch=std::min(context,256);cp.n_ubatch=cp.n_batch;cp.n_seq_max=1;
+    cp.n_threads=threads;cp.n_threads_batch=threads;
+    std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model,cp),llama_free);
+    if(!ctx)throw std::runtime_error("Cannot allocate model context");
+    llama_set_abort_callback(ctx.get(),timed_out,&deadline);
+    std::unique_ptr<llama_batch_ext,decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx.get()),llama_batch_ext_free);
+    if(!batch)throw std::runtime_error("Cannot allocate decode batch");
+    std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(
+        llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
+    if(!sampler)throw std::runtime_error("Cannot allocate sampler");
+    if(!grammar.empty()){
+        auto *constraint=llama_sampler_init_grammar(vocab,grammar.c_str(),"root");
+        if(!constraint)throw std::runtime_error("Cannot initialize action grammar");
+        llama_sampler_chain_add(sampler.get(),constraint);
+    }
+    llama_sampler_chain_add(sampler.get(),llama_sampler_init_greedy());
+    // Bounded prompt prefill, with the final batch producing logits for generation.
+    for(int offset=0;offset<n;){
+        if(timed_out(&deadline))throw std::runtime_error("Inference deadline exceeded");
+        int count=std::min(n-offset,static_cast<int>(cp.n_batch));
+        fill_batch(batch.get(),tokens.data()+offset,count,offset,offset+count==n);
+        if(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())!=0)
+            throw std::runtime_error("Prompt decode failed or timed out");
+        offset+=count;
+    }
+    std::string out;
+    for(int i=0;i<maxTokens;++i){
+        if(timed_out(&deadline))throw std::runtime_error("Inference deadline exceeded");
+        auto token=llama_sampler_sample(sampler.get(),ctx.get(),-1);
+        if(llama_vocab_is_eog(vocab,token))break;
+        char small[256];
+        int len=llama_token_to_piece(vocab,token,small,sizeof(small),0,false);
+        if(len>=0)out.append(small,len);
+        else{
+            if(-len>4096)throw std::runtime_error("Token output too large");
+            std::vector<char> large(static_cast<size_t>(-len));
+            int m=llama_token_to_piece(vocab,token,large.data(),static_cast<int>(large.size()),0,false);
+            if(m<0)throw std::runtime_error("Unable to decode generated token");
+            out.append(large.data(),m);
+        }
+        if(out.size()>16384)throw std::runtime_error("Model output exceeded byte limit");
+        if(i+1==maxTokens)break;
+        fill_batch(batch.get(),&token,1,n+i,true);
+        if(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())!=0)
+            throw std::runtime_error("Generation decode failed or timed out");
+    }
+    return out;
+}
+} // namespace
+
+extern "C" JNIEXPORT jlong JNICALL Java_io_saarthi_brain_LocalGgufModel_nativeOpen(JNIEnv *env,jclass,jbyteArray source){
+    try{
+        auto path=utf8(env,source);
+        std::call_once(backend,[]{llama_backend_init();});
+        auto mp=llama_model_default_params();
+        mp.n_gpu_layers=0;
+        std::unique_ptr<llama_model,decltype(&llama_model_free)> model(llama_model_load_from_file(path.c_str(),mp),llama_model_free);
+        if(!model||llama_model_has_encoder(model.get())||!llama_model_has_decoder(model.get()))
+            throw std::runtime_error("Unsupported or unreadable decoder-only GGUF");
+        return reinterpret_cast<jlong>(model.release());
+    }catch(const std::exception &e){fail(env,e.what());return 0;}
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_io_saarthi_brain_LocalGgufModel_nativeGenerate(
+    JNIEnv *env,jclass,jlong handle,jbyteArray system,jbyteArray prompt,jint maxTokens,jbyteArray grammar,jboolean chat,jint context,jint threads,jint timeout){
+    try{
+        auto result=inference(reinterpret_cast<llama_model*>(handle),utf8(env,system),utf8(env,prompt),utf8(env,grammar),chat,maxTokens,context,threads,timeout);
+        auto resultBytes=env->NewByteArray(static_cast<jsize>(result.size()));
+        if(resultBytes&& !result.empty())env->SetByteArrayRegion(resultBytes,0,static_cast<jsize>(result.size()),reinterpret_cast<const jbyte*>(result.data()));
+        return resultBytes;
+    }catch(const std::exception &e){fail(env,e.what());return nullptr;}
+}
+extern "C" JNIEXPORT void JNICALL Java_io_saarthi_brain_LocalGgufModel_nativeClose(JNIEnv *,jclass,jlong handle){
+    if(handle)llama_model_free(reinterpret_cast<llama_model*>(handle));
+}

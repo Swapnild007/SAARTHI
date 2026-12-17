@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.22)
+project(saarthi_native LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# This is the numerical inference library, not an additional computer-use agent.
+# Exactly pin reviewed version v1.2.0. No model download or provider at runtime.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_BLAS OFF CACHE BOOL "" FORCE)
+include(FetchContent)
+FetchContent_Declare(llamart
+    URL https://github.com/ggml-org/llama.cpp/archive/7b923e60af99239b876f33c192b736623ab573cf.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(llamart)
+add_library(saarthi_inference SHARED inference.cpp)
+target_link_libraries(saarthi_inference PRIVATE llama)
+if(NOT ANDROID)
+    find_package(JNI REQUIRED)
+    target_include_directories(saarthi_inference PRIVATE ${JNI_INCLUDE_DIRS})
+endif()
