@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">SAARTHI</string>
+    <string name="service_description">Runs only explicitly started, single-app phone tasks. Reads visible controls when requested. Each real action requires your approval; stop any time. No network access or screenshots.</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#7CDBCC</item>
+        <item name="android:windowBackground">#061419</item>
+        <item name="android:statusBarColor">#061419</item>
+        <item name="android:navigationBarColor">#061419</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
