@@ -35,7 +35,12 @@ try:
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="none"
             page.emulate_media(reduced_motion="no-preference")
             assert page.locator(".art img").evaluate("(e)=>getComputedStyle(e).animationName")=="portrait-drift"
-            page.wait_for_function("document.querySelector('.art img').getAnimations().some(a=>a.currentTime>100)")
+            for _ in range(100):
+                if page.locator(".art img").evaluate("(img)=>img.getAnimations().some(a=>a.currentTime>100)"):
+                    break
+                page.wait_for_timeout(50)
+            else:
+                raise AssertionError("Portrait animation did not advance within five seconds")
             page.emulate_media(reduced_motion="reduce")
             expect(page.locator("#home h1")).to_contain_text("Clarity begins")
             if viewport["width"] < 721:

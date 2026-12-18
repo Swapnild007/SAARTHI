@@ -19,3 +19,6 @@ Self-hosted OFL Cormorant Garamond and Manrope, adjustable motion and reading si
 
 ## Cognitive foundation
 BODH is a narrow rule-based intent recognizer, not a trained model. SMRITI indexes local memories, plans, projects and user-authored facts with lexical retrieval and visible relationship evidence. Knowledge records are not verified facts or automatically uploaded. No backend/API changes.
+
+## Viśvarūpa · Wisdom Engine
+The Krishna-inspired chat now supports direct, model-independent scripture retrieval. Use `/wisdom` for the guide, `/verse bg:2.47` (or `Bhagavad Gita 2:47`), `/wisdom dharma`, `/entity Krishna`, `/concept Atman`, `/karma Karna curse`, `/sutra Arjuna | Shiva`. Requests use a fixed public MCP endpoint with discovery, contract checking, bounded response and timeout. Only the query arguments are sent, not conversation history, memories or credentials. Results are upstream evidence, not model interpretation. Other chat requests retain existing provider behavior. Source: Viśvarūpa (graph data CC BY 4.0). No additional paid dependency or API key.
