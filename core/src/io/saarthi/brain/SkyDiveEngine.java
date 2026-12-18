@@ -81,6 +81,14 @@ public final class SkyDiveEngine {
         if(t.route!=Route.HANDOFF)throw new IllegalStateException("Drive task requires caller proposals");
         return t.session.planVision(read(t),vision,capture);
     }
+    /** Read one coherent trusted window observation; no externally supplied screenshot. */
+    public Proposal nextWithVision(String id,ScreenVision vision){
+        Task t=task(id);
+        if(t.route!=Route.HANDOFF)throw new IllegalStateException("Drive task requires caller proposals");
+        var observation=groundingPlatform().observeGrounding(t.app);
+        checkTarget(t.app,observation.frame());
+        return t.session.planVision(observation.frame(),vision,observation.capture());
+    }
     private GroundedPlatform groundingPlatform(){
         if(!(platform instanceof GroundedPlatform p))throw new IllegalStateException("Platform has no trusted screenshot/geometry adapter");
         return p;

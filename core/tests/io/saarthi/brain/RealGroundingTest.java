@@ -36,7 +36,7 @@ public final class RealGroundingTest {
         }
         return new ScreenVision.Capture(id,APP,W,H,rgb);
     }
-    private static final class SimulatedApp implements SkyDiveEngine.GroundedPlatform{
+    private static final class SimulatedApp implements OfflineAssistant.TaskPlatform{
         private Frame frame;
         private ScreenVision.Capture capture;
         private ControlMap map;
@@ -46,6 +46,7 @@ public final class RealGroundingTest {
             frame=new Frame(id,APP,false,List.of(new Control("c1","",true,false,false,false),new Control("c2","",true,false,false,false)));
             capture=render(id,top,bottom);map=ControlMap.from(frame,capture,List.of(new ControlBound("c1",TOP),new ControlBound("c2",BOTTOM)));
         }
+        public void close(){}
         public Frame observe(String app){return frame;}
         public SkyDiveEngine.GroundedObservation observeGrounding(String app){return new SkyDiveEngine.GroundedObservation(frame,capture,map);}
         public Receipt execute(Action action,Frame expected){throw new AssertionError("Ordinary adapter must never dispatch grounded proposals");}
@@ -59,13 +60,15 @@ public final class RealGroundingTest {
             return new Receipt(true,"simulated target opened");
         }
     }
-    private static void expect(VisualGrounding grounder,String id,String top,String bottom,String target,Outcome expectedOutcome){
+    private static void expect(ScreenVision.Model local,String id,String top,String bottom,String target,Outcome expectedOutcome){
         var app=new SimulatedApp(id,top,bottom);
-        var engine=new SkyDiveEngine(req->{throw new AssertionError("No text-model coordinates");},app);
-        String task=engine.runTask(APP,"Click the OPEN button",Mode.ACT);
-        var proposal=engine.nextGroundedClick(task,grounder,1,2,REQUEST);
-        var preview=engine.groundedPreview(task);
-        Outcome outcome=engine.groundingOutcome(task).orElseThrow();
+        // Borrow the already opened real vision model; outer try owns its native lifetime.
+        try(var assistant=new OfflineAssistant(()->{throw new AssertionError("No text model in focused visual lookup");},
+            ()->local::read,new NoteMemory(Path.of("unused-real-vision-notes")),pkg->app)){
+        String task=assistant.beginTask(APP,"Click the OPEN button",Mode.ACT,SkyDiveEngine.Route.HANDOFF);
+        var proposal=assistant.nextGrounded(task,1,2,REQUEST);
+        var preview=assistant.groundedPreview(task);
+        Outcome outcome=assistant.groundingOutcome(task).orElseThrow();
         if(outcome!=expectedOutcome)throw new AssertionError("Incorrect real visual outcome: "+outcome+" expected "+expectedOutcome);
         if(target==null){
             if(proposal.action().kind()!=Kind.ASK||preview.isPresent()||app.calls!=0)
@@ -80,20 +83,22 @@ public final class RealGroundingTest {
                 throw new AssertionError("Verified geometry/approval mismatch");
             System.out.println("Real grounding "+id+": "+review.visibleCategory()+" -> "+review.controlId()+
                 " at screenshot ("+review.center().x()+","+review.center().y()+")");
-            if(!engine.allowGrounded(task,proposal.ticket()).accepted()||app.calls!=1||!target.equals(app.opened))
+            if(!assistant.approveGrounded(task,proposal.ticket()).accepted()||app.calls!=1||!target.equals(app.opened))
                 throw new AssertionError("Approved simulated dispatch failed");
         }
-        engine.stop(task);
+        assistant.stop(task);assistant.releaseTask(task);
+        if(assistant.state().languageLoaded())throw new AssertionError("Focused visual route loaded text model");
+        }
     }
     public static void main(String[] args)throws Exception{
         if(args.length!=4)throw new IllegalArgumentException("model model-sha projector projector-sha");
         try(var local=new LocalVisionModel(Path.of(args[0]),args[1],Path.of(args[2]),args[3],new LocalGgufModel.Config(2048,2,150000))){
-            var grounder=new VisualGrounding(new ScreenVision(local));
-            expect(grounder,"layout-01","OPEN","CLOSE","c1",Outcome.FOUND);
-            expect(grounder,"layout-02","CLOSE","OPEN","c2",Outcome.FOUND);
-            expect(grounder,"layout-03","OPEN","OPEN",null,Outcome.AMBIGUOUS);
-            expect(grounder,"layout-04","CLOSE","CLOSE",null,Outcome.NOT_FOUND);
+            expect(local,"layout-01","OPEN","CLOSE","c1",Outcome.FOUND);
+            expect(local,"layout-02","CLOSE","OPEN","c2",Outcome.FOUND);
+            expect(local,"layout-03","OPEN","OPEN",null,Outcome.AMBIGUOUS);
+            expect(local,"layout-04","CLOSE","CLOSE",null,Outcome.NOT_FOUND);
             System.out.println("Real grounding benchmark: 4/4 layouts passed; 2 approved typed simulated dispatches, 2 abstentions; no Android interaction");
+            System.out.println("Unified assistant real visual route verified");
         }
     }
 }

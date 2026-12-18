@@ -1,5 +1,7 @@
 # SAARTHI offline brain (pre-Android foundation)
 
+**Current integration entry point:** `OfflineAssistant` composes the local language and vision models, explicit user-note memory, openSkydive-adapted task lifecycle and selected-app platform. See [consolidation notes](../docs/offline-consolidation.md) for current ownership, host wiring and limitations. The Android-specific implementation is now in [android-adapter](../android-adapter/README.md). Earlier sections below document previous milestones and their original verification boundaries; they are not claims that the adapter is still absent.
+
 No APK, Android UI, cloud inference proxy or alternate phone-agent project is
 part of this branch. This portable Java 17/JNI library is the logic the future
 native application can call. The first alpha APK remains in its own draft PR.

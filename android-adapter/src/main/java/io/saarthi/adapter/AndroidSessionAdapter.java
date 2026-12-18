@@ -9,7 +9,7 @@ import static io.saarthi.brain.PhoneBrain.*;
 import static io.saarthi.brain.VisualGrounding.*;
 
 /** Single explicitly selected app. A complete pixel snapshot is mandatory for every read/dispatch. */
-public final class AndroidSessionAdapter implements SkyDiveEngine.GroundedPlatform,AutoCloseable {
+public final class AndroidSessionAdapter implements OfflineAssistant.TaskPlatform {
     private final String scope;
     private final WindowGateway gateway;
     private final AtomicBoolean open=new AtomicBoolean(true);

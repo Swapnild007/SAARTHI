@@ -5,7 +5,7 @@ import static io.saarthi.brain.PhoneBrain.*;
 
 /** Real neural inference; separate from stubbed contract validation. */
 public final class RealModelTest {
-    private static final class SyntheticNotes implements SkyDiveEngine.Platform {
+    private static final class SyntheticNotes implements OfflineAssistant.TaskPlatform {
         int stage;
         public Frame observe(String app){
             List<Control> controls=switch(stage){
@@ -15,6 +15,11 @@ public final class RealModelTest {
             };
             return new Frame("sim-"+stage,app,false,controls);
         }
+        public SkyDiveEngine.GroundedObservation observeGrounding(String app){throw new AssertionError("No image in text-only benchmark");}
+        public Receipt executeGrounded(Action action,Frame expected,VisualGrounding.Review evidence){
+            throw new AssertionError("No visual action in text-only benchmark");
+        }
+        public void close(){}
         public Receipt execute(Action action,Frame expected){
             String id=stage==0?"c2":"c1";
             if(stage>=2||!observe(expected.packageName()).equals(expected)||action.kind()!=Kind.CLICK||!action.id().equals(id))
@@ -46,21 +51,27 @@ public final class RealModelTest {
                 System.out.println("Instruction planning passed (synthetic screen, no actual phone control)");
                 // Real model proposals drive a stateful in-memory adapter through two different frames.
                 var app=new SyntheticNotes();
-                var engine=new SkyDiveEngine(model,app);
-                String id=engine.runTask("com.example.notes",
-                    "Click Notes, then click New note when it becomes visible. The goal is to open the note editor.",Mode.ACT);
-                var first=engine.next(id);
+                // Borrow the already opened real model; the outer try owns its native lifetime.
+                try(var assistant=new OfflineAssistant(()->model::generate,
+                    ()->{throw new AssertionError("Text task must not load vision");},
+                    new NoteMemory(Path.of("unused-real-model-notes")),pkg->app)){
+                String id=assistant.beginTask("com.example.notes",
+                    "Click Notes, then click New note when it becomes visible. The goal is to open the note editor.",Mode.ACT,SkyDiveEngine.Route.HANDOFF);
+                var first=assistant.next(id);
                 if(first.action().kind()!=Kind.CLICK||!first.action().id().equals("c2"))
                     throw new AssertionError("Real model did not open Notes: "+first.action().display());
-                if(!engine.allow(id,first.ticket()).accepted())throw new AssertionError("First adapter action refused");
-                var second=engine.next(id);
+                if(!assistant.approve(id,first.ticket()).accepted())throw new AssertionError("First adapter action refused");
+                var second=assistant.next(id);
                 if(second.action().kind()!=Kind.CLICK||!second.action().id().equals("c1"))
                     throw new AssertionError("Real model did not choose New note: "+second.action().display());
-                if(!engine.allow(id,second.ticket()).accepted()||app.stage!=2)
+                if(!assistant.approve(id,second.ticket()).accepted()||app.stage!=2)
                     throw new AssertionError("Second adapter action did not open editor");
                 System.out.println("Real model multi-step: "+first.action().display()+" -> "+second.action().display()+"; simulated editor opened");
                 // This benchmark verifies the two actions only, not independent model completion judgment.
-                engine.stop(id);
+                assistant.stop(id);assistant.releaseTask(id);
+                if(assistant.state().visionLoaded())throw new AssertionError("Text task loaded vision");
+                System.out.println("Unified assistant real text route verified");
+                }
 
             }
         }

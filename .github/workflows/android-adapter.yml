@@ -35,7 +35,7 @@ jobs:
             android-adapter/src/main/java/io/saarthi/adapter/WindowGateway.java \
             android-adapter/src/main/java/io/saarthi/adapter/AndroidSessionAdapter.java \
             android-adapter/tests/AdapterContractTest.java
-          for test in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest; do
+          for test in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
             java -cp "$RUNNER_TEMP/adapter-classes" "io.saarthi.brain.$test"
           done
           java -cp "$RUNNER_TEMP/adapter-classes" io.saarthi.adapter.AdapterContractTest
@@ -57,7 +57,7 @@ jobs:
           cp "$AAR" "$RUNNER_TEMP/SAARTHI-android-adapter.aar"
           unzip -p "$AAR" classes.jar > "$RUNNER_TEMP/adapter-aar-classes.jar"
           jar tf "$RUNNER_TEMP/adapter-aar-classes.jar" > "$RUNNER_TEMP/adapter-aar-classes.txt"
-          for cls in adapter/AndroidAccessibilityGateway adapter/AndroidSessionAdapter brain/SkyDiveEngine brain/LocalVisionModel; do
+          for cls in adapter/AndroidAccessibilityGateway adapter/AndroidSessionAdapter brain/SkyDiveEngine brain/LocalVisionModel brain/OfflineAssistant; do
             grep -Fx "io/saarthi/$cls.class" "$RUNNER_TEMP/adapter-aar-classes.txt"
           done
           python - "$AAR" <<'PY'

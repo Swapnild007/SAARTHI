@@ -27,3 +27,8 @@ This is intentionally conservative. Sensitive/password nodes, incomplete or exce
 Physical-device tests are still required, including screenshot dimensions, rotation, view bounds, permission revoke, keyboard/overlays, secure-window denial, model memory/thermal behavior, and review approval in a real host. No user-facing app or installable APK is created by this milestone.
 
 Android reference: [window screenshot API](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#takeScreenshotOfWindow(int,java.util.concurrent.Executor,android.accessibilityservice.AccessibilityService.TakeScreenshotCallback)), [accessibility node geometry and actions](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo).
+
+
+## Unified host entry point
+
+Use `OfflineAssistant` (portable core) as the trusted host composition root rather than running independent chat and action controllers. Supply a local model factory for each model, app-private `NoteMemory`, and a platform factory that constructs a new `AndroidSessionAdapter` from the explicitly connected service and selected package. The adapter implements `OfflineAssistant.TaskPlatform`. Keep the gateway reference for accessibility-event forwarding; never expose the platform factory to model output. Stop and release one task before starting another, and release model resources only when idle. See [integration notes](../docs/offline-consolidation.md).

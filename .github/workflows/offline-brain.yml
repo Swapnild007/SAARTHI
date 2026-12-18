@@ -31,6 +31,7 @@ jobs:
           java -cp /tmp/saarthi-classes io.saarthi.brain.SkyDiveEngineTest
           java -cp /tmp/saarthi-classes io.saarthi.brain.VisionContractTest
           java -cp /tmp/saarthi-classes io.saarthi.brain.GroundingContractTest
+          java -cp /tmp/saarthi-classes io.saarthi.brain.OfflineAssistantTest
       - name: Build pinned local GGUF inference library
         run: |
           cmake -S core/native -B /tmp/saarthi-native -DCMAKE_BUILD_TYPE=Release

@@ -27,6 +27,7 @@ jobs:
           javac --release 17 -d /tmp/saarthi-vision-classes $(find core/src core/tests -name '*.java')
           java -cp /tmp/saarthi-vision-classes io.saarthi.brain.VisionContractTest
           java -cp /tmp/saarthi-vision-classes io.saarthi.brain.GroundingContractTest
+          java -cp /tmp/saarthi-vision-classes io.saarthi.brain.OfflineAssistantTest
       - name: Build optional local multimodal inference
         run: |
           cmake -S core/native -B /tmp/saarthi-vision-native -DCMAKE_BUILD_TYPE=Release -DSAARTHI_BUILD_VISION=ON
