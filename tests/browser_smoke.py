@@ -40,7 +40,7 @@ try:
             assert page.locator("#bottomNav button").all_text_contents()==["Chat","Workspace","Settings"]
             expect(page.locator("#status")).to_be_visible()
             page.evaluate("document.fonts.ready")
-            assert page.evaluate("document.fonts.check('16px Saarthi Devanagari','ज्ञान')")
+            assert page.evaluate("async()=>{const f=await document.fonts.load('16px Saarthi Devanagari','ज्ञान');return f.length>0&&document.fonts.check('16px Saarthi Devanagari','ज्ञान')}")
             assert page.locator("#send").evaluate("(e)=>e.getBoundingClientRect().bottom") <= viewport["height"]
             assert page.locator("#prompt").evaluate("(e)=>e.getBoundingClientRect().width") > 200
             for control in ["#composerCommand","#senseAttach","#send"]:
