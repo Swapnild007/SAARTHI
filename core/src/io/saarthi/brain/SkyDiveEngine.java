@@ -18,6 +18,17 @@ public final class SkyDiveEngine {
         /** Recheck exact evidence at dispatch, enforce permissions; never retry an uncertain action. */
         Receipt execute(Action action, Frame expected);
     }
+    public record GroundedObservation(Frame frame,ScreenVision.Capture capture,VisualGrounding.ControlMap geometry){
+        public GroundedObservation{
+            ScreenVision.checkCapture(frame,capture);
+            if(geometry==null||!geometry.matches(frame,capture))throw new IllegalArgumentException("Grounding observation geometry mismatch");
+        }
+    }
+    /** Future platform adapter supplies atomic, fresh pixel and geometry evidence. No raw coordinate command. */
+    public interface GroundedPlatform extends Platform{
+        GroundedObservation observeGrounding(String packageName);
+        Receipt executeGrounded(Action action,Frame expected,VisualGrounding.Review evidence);
+    }
     /** Narrow capability for a local caller agent. No approval or execution methods. */
     public interface Driver {
         String begin(String application,String goal,Mode mode);
@@ -69,6 +80,25 @@ public final class SkyDiveEngine {
         Task t=task(id);
         if(t.route!=Route.HANDOFF)throw new IllegalStateException("Drive task requires caller proposals");
         return t.session.planVision(read(t),vision,capture);
+    }
+    private GroundedPlatform groundingPlatform(){
+        if(!(platform instanceof GroundedPlatform p))throw new IllegalStateException("Platform has no trusted screenshot/geometry adapter");
+        return p;
+    }
+    public Proposal nextGroundedClick(String id,VisualGrounding grounder,int columns,int rows,VisualGrounding.Request request){
+        Task t=task(id);
+        if(t.route!=Route.HANDOFF)throw new IllegalStateException("Grounding is a handoff operation");
+        var observation=groundingPlatform().observeGrounding(t.app);
+        checkTarget(t.app,observation.frame());
+        return t.session.planGroundedClick(observation.frame(),observation.capture(),grounder,
+            VisualGrounding.grid(observation.capture(),columns,rows),request,observation.geometry());
+    }
+    public Optional<VisualGrounding.Review> groundedPreview(String id){return task(id).session.groundedPreview();}
+    public Optional<VisualGrounding.Outcome> groundingOutcome(String id){return task(id).session.groundingOutcome();}
+    public Receipt allowGrounded(String id,String ticket){
+        Task t=task(id);var p=groundingPlatform();var fresh=p.observeGrounding(t.app);
+        checkTarget(t.app,fresh.frame());
+        return t.session.approveGrounded(ticket,fresh.frame(),fresh.capture(),fresh.geometry(),p::executeGrounded);
     }
     public Status taskStatus(String id){
         Task t=task(id);

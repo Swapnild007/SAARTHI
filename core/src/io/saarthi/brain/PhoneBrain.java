@@ -53,6 +53,8 @@ public final class PhoneBrain {
         public Receipt {if(explanation==null || explanation.length()>300)throw new IllegalArgumentException("Invalid receipt");}
     }
     @FunctionalInterface public interface Executor { Receipt execute(Action action,Frame exactFrame); }
+    /** Trusted adapter must recheck the digest and geometry immediately at dispatch. */
+    @FunctionalInterface public interface GroundedExecutor { Receipt execute(Action action,Frame exactFrame,VisualGrounding.Review evidence); }
 
     // Native grammar constrains model output, then the Java policy validates target and capabilities.
     public static final String GRAMMAR = """
@@ -143,6 +145,8 @@ public final class PhoneBrain {
         private Phase phase=Phase.READY;
         private Proposal pending;
         private Frame proposedFrame;
+        private VisualGrounding.Review grounded;
+        private VisualGrounding.Outcome groundingOutcome;
         private String lastFrameId="";
         private int plans;
         private boolean busy;
@@ -156,7 +160,7 @@ public final class PhoneBrain {
         public synchronized Proposal pending(){return pending;}
         public synchronized boolean busy(){return busy;}
         public synchronized boolean terminal(){return phase==Phase.COMPLETE||phase==Phase.STOPPED||phase==Phase.FAILED;}
-        private void clearPending(){pending=null;proposedFrame=null;}
+        private void clearPending(){pending=null;proposedFrame=null;grounded=null;groundingOutcome=null;}
         public synchronized void stop(){if(!terminal()){clearPending();phase=Phase.STOPPED;}}
         /** User input invalidates outstanding authorization. A dispatched action cannot be undone. */
         public synchronized void pause(){
@@ -213,6 +217,29 @@ public final class PhoneBrain {
             }catch(RuntimeException e){synchronized(this){if(phase==Phase.PLANNING)phase=Phase.FAILED;}throw e;}
             finally{synchronized(this){busy=false;}}
         }
+        /** Explicit, focused visual click lookup. Coordinates are review evidence only. */
+        public Proposal planGroundedClick(Frame frame,ScreenVision.Capture capture,VisualGrounding grounder,
+                List<VisualGrounding.Rect> regions,VisualGrounding.Request request,VisualGrounding.ControlMap geometry){
+            ScreenVision.checkCapture(frame,capture);Objects.requireNonNull(grounder);
+            if(geometry==null||!geometry.matches(frame,capture))throw new IllegalStateException("Missing or stale control geometry");
+            synchronized(this){checkReady(frame);phase=Phase.PLANNING;busy=true;}
+            try{
+                var result=grounder.locate(frame,capture,regions,request,()->phase()==Phase.PLANNING);
+                var review=VisualGrounding.resolve(result,frame,capture,geometry);
+                synchronized(this){
+                    if(phase!=Phase.PLANNING)throw new IllegalStateException("Task paused or stopped; grounding discarded");
+                    groundingOutcome=result.outcome();
+                    if(review.isEmpty())return publish(frame,new Action(Kind.ASK,"","Visual target not uniquely matched. Which visible control should I use?"));
+                    var chosen=review.get();
+                    Proposal proposal=publish(frame,new Action(Kind.CLICK,chosen.controlId(),""));
+                    grounded=chosen;
+                    return proposal;
+                }
+            }catch(RuntimeException e){synchronized(this){if(phase==Phase.PLANNING)phase=Phase.FAILED;}throw e;}
+            finally{synchronized(this){busy=false;}}
+        }
+        public synchronized Optional<VisualGrounding.Review> groundedPreview(){return Optional.ofNullable(grounded);}
+        public synchronized Optional<VisualGrounding.Outcome> groundingOutcome(){return Optional.ofNullable(groundingOutcome);}
         /** Drive mode: an external planner proposes a typed, validated action, never desktop Python. */
         public synchronized Proposal proposeExternal(Frame frame,String typedAction){
             checkReady(frame);
@@ -236,11 +263,24 @@ public final class PhoneBrain {
             clarifications.add(answer.strip());lastFrameId="";clearPending();phase=Phase.NEEDS_OBSERVATION;
         }
         public Receipt approve(String ticket,Frame exactCurrent,Executor executor){
-            Action action;
+            return approveInternal(ticket,exactCurrent,executor,null,null,null);
+        }
+        public Receipt approveGrounded(String ticket,Frame current,ScreenVision.Capture capture,
+                VisualGrounding.ControlMap geometry,GroundedExecutor executor){
+            return approveInternal(ticket,current,null,capture,geometry,Objects.requireNonNull(executor));
+        }
+        private Receipt approveInternal(String ticket,Frame exactCurrent,Executor executor,ScreenVision.Capture capture,
+                VisualGrounding.ControlMap geometry,GroundedExecutor groundedExecutor){
+            Action action;VisualGrounding.Review review;
             synchronized(this){
                 if(mode!=Mode.ACT)throw new IllegalStateException("Act mode required");
                 requireTicket(ticket,Phase.WAITING_APPROVAL);
-                Objects.requireNonNull(executor);
+                review=grounded;
+                if(review!=null){
+                    if(groundedExecutor==null||!review.matches(exactCurrent,capture,geometry))
+                        throw new IllegalStateException("Grounded approval requires unchanged screenshot and control bounds");
+                }else if(groundedExecutor!=null)throw new IllegalStateException("No grounded proposal to approve");
+                else Objects.requireNonNull(executor);
                 checkTarget(pkg,exactCurrent);
                 if(!proposedFrame.equals(exactCurrent))throw new IllegalStateException("Screen changed; approval is stale");
                 checkAction(exactCurrent,pending.action);
@@ -249,7 +289,7 @@ public final class PhoneBrain {
                 phase=Phase.EXECUTING;busy=true; // authorization is consumed before dispatch.
             }
             try{
-                Receipt receipt=Objects.requireNonNull(executor.execute(action,exactCurrent));
+                Receipt receipt=Objects.requireNonNull(review==null?executor.execute(action,exactCurrent):groundedExecutor.execute(action,exactCurrent,review));
                 synchronized(this){
                     steps.add(action.kind+" "+action.id+": "+(receipt.accepted?"accepted":"refused"));
                     if(phase==Phase.EXECUTING)phase=Phase.NEEDS_OBSERVATION;

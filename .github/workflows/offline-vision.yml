@@ -26,6 +26,7 @@ jobs:
           mkdir -p /tmp/saarthi-vision-classes
           javac --release 17 -d /tmp/saarthi-vision-classes $(find core/src core/tests -name '*.java')
           java -cp /tmp/saarthi-vision-classes io.saarthi.brain.VisionContractTest
+          java -cp /tmp/saarthi-vision-classes io.saarthi.brain.GroundingContractTest
       - name: Build optional local multimodal inference
         run: |
           cmake -S core/native -B /tmp/saarthi-vision-native -DCMAKE_BUILD_TYPE=Release -DSAARTHI_BUILD_VISION=ON
@@ -43,5 +44,12 @@ jobs:
           sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" -- "$JAVA_HOME/bin/java" \
             -Djava.awt.headless=true -Djava.library.path=/tmp/saarthi-vision-native \
             -cp /tmp/saarthi-vision-classes io.saarthi.brain.RealVisionTest \
+            /tmp/smolvlm.gguf 9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4 \
+            /tmp/smolvlm-mmproj.gguf 4b2fca922e549e9b9608f4ba56f93565dd5220e935ba5570a2a864a0fcc988a6
+      - name: Actual visual grounding and typed simulated dispatch without network
+        run: |
+          sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" -- "$JAVA_HOME/bin/java" \
+            -Djava.awt.headless=true -Djava.library.path=/tmp/saarthi-vision-native \
+            -cp /tmp/saarthi-vision-classes io.saarthi.brain.RealGroundingTest \
             /tmp/smolvlm.gguf 9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4 \
             /tmp/smolvlm-mmproj.gguf 4b2fca922e549e9b9608f4ba56f93565dd5220e935ba5570a2a864a0fcc988a6

@@ -168,3 +168,44 @@ No claims of complete openSkydive parity.
 - Still pending: physical phone capture, latency, thermal and memory
   evidence, robust OCR on real screens, pixel-coordinate grounding and
   visual-only action proposal/verification. No automatic pixel clicks.
+
+
+## Focused visual grounding (no coordinate dispatch)
+- The `VisualGrounding` module crops the actual RGB screenshot into up to six
+  disjoint candidate regions. A local vision model answers the identical
+  focused question for each crop, with a restricted caller-supplied category
+  vocabulary and UNKNOWN. Unique target selection requires exactly one
+  match and **all other crops classified**; duplicates, missing targets and
+  uncertain labels abstain. This is a bounded visual search technique, not
+  unrestricted model-generated bounding boxes or general object detection.
+- Candidate pixel bounds can be supplied by an authorized host or a
+  deterministic grid. The matched region is tied to the exact frame, full
+  capture digest and dimensions; the coarse region alone is not a tap point.
+  The trusted adapter's complete clickable/sensitive control geometry is
+  used to resolve one fully contained safe control. Overlapping or partial
+  controls reject. The center is computed from that observed rectangle, with
+  a separate explicit viewport transform for resized images and insets.
+- `SkyDiveEngine.nextGroundedClick` is a focused handoff lookup; it returns
+  a typed CLICK control-ID proposal and preview, or ASK. It does not expose
+  coordinate actions or let the model invoke the platform. Ordinary
+  approval cannot consume a grounded ticket. `allowGrounded` requires
+  a fresh exact frame, screenshot digest, complete matching control geometry,
+  Act mode and an explicit one-use approval. The trusted `GroundedPlatform`
+  adapter must atomically recheck the evidence immediately before executing
+  the already-approved typed ID action. No Android adapter is implemented
+  here; the test adapter changes only in-memory state.
+- Cancellation is checked between region inferences; total grounding budget
+  is checked between calls (90 seconds), not a hard native cancellation
+  guarantee. No pixel captures are persisted by this core.
+- The offline CI real benchmark renders two unlabeled controls in four
+  synthetic screen layouts with identical button colors. Text changes
+  position; duplicate and absent targets are distinct cases. The actual
+  SmolVLM model sees only cropped RGB inputs and the same classification
+  question, never the control IDs or geometry. A simulated adapter can
+  dispatch the typed control ID only after review and revalidation. The
+  fixture checks location and abstentions, not real-world Android performance.
+- Remaining: more varied real screen benchmarks, small/low-contrast text,
+  icon and arbitrary target recognition, dense or overlapping controls,
+  Android screenshot/geometry adapter and device performance, actual
+  accessibility integration and real-device task verification. For frames
+  without verified control geometry the match is visual guidance only.
