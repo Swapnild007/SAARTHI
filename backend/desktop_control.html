@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAARTHI · Desktop Control</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#061419;color:#e6f5f3;--line:#305252;--muted:#a4bfbd;--accent:#79dbca;--gold:#e8c574}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% 5%,#164041 0,transparent 45%),#061419}main{max-width:960px;padding:32px 20px 60px;margin:auto}header{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:26px}.mark{border:1px solid #7b8652;color:var(--gold);width:48px;height:48px;display:grid;place-items:center;border-radius:50%;font-size:25px}h1{letter-spacing:.13em;font-size:17px;margin:0}header p,.sub{color:var(--muted);margin:4px 0;font-size:14px}h2{font-size:clamp(26px,6vw,42px);letter-spacing:-.04em;margin:0 0 8px}section{margin-top:30px}h3{font-size:16px;margin:0 0 16px}.layout{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;margin-top:24px;align-items:start}.panel{background:linear-gradient(145deg,#102b2e,#0a2025);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 20px 60px #0004}label,legend{font-size:14px;font-weight:650}textarea{width:100%;display:block;margin:10px 0 18px;background:#06181c;border:1px solid #3c6263;color:inherit;padding:15px;min-height:134px;resize:vertical;border-radius:12px;font:inherit;line-height:1.5}fieldset{border:0;margin:0;padding:0;display:grid;gap:9px}fieldset label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#0b1f23}fieldset small{display:block;color:var(--muted);font-weight:400;margin-top:4px}input{accent-color:var(--accent)}.confirm{display:flex;margin:14px 0;gap:8px;color:var(--gold);font-weight:400;font-size:13px}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}button{cursor:pointer;font:inherit;border:1px solid #638b88;background:#123438;color:inherit;border-radius:11px;padding:12px 15px;font-weight:650}button.primary{color:#03201c;background:var(--accent);border-color:var(--accent);flex:1}button.stop{border-color:#b96f6f;color:#ffc7c7}button:disabled{opacity:.55;cursor:wait}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}.state{font-size:21px;color:var(--accent);margin:0 0 12px;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.6;color:var(--muted);max-height:420px;overflow:auto}p.note{line-height:1.55;font-size:13px;color:var(--muted);margin-top:18px}#error{color:#ffc7c7;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}a{color:var(--accent)}[hidden]{display:none!important}@media(max-width:700px){.layout{grid-template-columns:1fr}main{padding:22px 14px}.panel{padding:17px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark" aria-hidden="true">✦</div><div><h1>SAARTHI</h1><p>Desktop Control</p></div></header>
+<section><h2>Direct your desktop.</h2><p class="sub">Local handoff to openSkydive. Your task stays in the desktop companion; openSkydive's configured model determines where app data is processed.</p></section>
+<div class="layout">
+<div class="panel"><h3>Task</h3><form id="task">
+<label for="text">What should SAARTHI do?</label><textarea id="text" maxlength="4000" required placeholder="Describe a task in an application you have opened."></textarea>
+<fieldset><legend>Operating mode</legend>
+<label><input type="radio" name="mode" value="dry" checked><span>Dry run<small>Plan the steps without clicking or typing.</small></span></label>
+<label><input type="radio" name="mode" value="guide"><span>Guide<small>Show me where to act.</small></span></label>
+<label><input type="radio" name="mode" value="act"><span>Act<small>Operate the real desktop using the openSkydive overlay.</small></span></label>
+</fieldset>
+<label class="confirm" id="confirmWrap" hidden><input type="checkbox" id="confirm">I enabled “Ask before every click or keystroke” in openSkydive and authorize this task.</label>
+<div class="actions"><button id="start" class="primary" type="submit">Start dry run</button></div>
+<p class="note">Use a local Ollama or LM Studio model for offline processing. Stop immediately with Esc Esc in openSkydive. Stopping does not undo completed actions.</p>
+</form></div>
+<div class="panel" aria-live="polite"><h3>Live task status</h3><p class="state" id="state">Not checked</p><pre id="details">Open openSkydive and enable MCP in Privacy and safety. Check the connection before starting.</pre><p id="error" role="alert"></p><div class="actions"><button id="refresh" type="button">Refresh status</button><button id="stop" class="stop" type="button">Stop task</button></div></div>
+</div>
+</main>
+<script nonce="__SESSION_NONCE__">
+'use strict';
+const token='__SESSION_NONCE__', $=id=>document.getElementById(id);
+const mode=()=>document.querySelector('input[name="mode"]:checked').value;
+let busy=false, timer=null;
+function updateMode(){const act=mode()==='act';$('confirmWrap').hidden=!act;$('confirm').checked=false;$('start').textContent=mode()==='dry'?'Start dry run':mode()==='guide'?'Start guide':'Start approved task';}
+document.querySelectorAll('input[name="mode"]').forEach(el=>el.addEventListener('change',updateMode));
+function schedule(){clearTimeout(timer); timer=setTimeout(()=>call('status'),2500);}
+async function call(action,body={}){
+ if(busy)return;busy=true;$('start').disabled=true;$('refresh').disabled=true;$('stop').disabled=true;$('error').textContent='';
+ try{
+  const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Saarthi-Local-Token':token},body:JSON.stringify(body),cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request rejected. Check the task fields and openSkydive.');
+  const phase=data.phase||data.outcome||'Accepted';$('state').textContent=phase.replaceAll('_',' ');
+  const lines=[data.task&&'Task: '+data.task,data.summary,data.failure,data.note,data.waiting_for,...(data.steps||[]).map((a,i)=>(i+1)+'. '+a)].filter(Boolean);
+  $('details').textContent=lines.join('\n\n')||'No steps reported yet.';
+  if(['working','waiting_for_user','paused','still_running','accepted','Accepted'].includes(phase))schedule();else clearTimeout(timer);
+ }catch(e){clearTimeout(timer);$('state').textContent='Check connection';$('error').textContent=e.message+' Confirm the state in the openSkydive overlay before retrying.';}
+ finally{busy=false;$('start').disabled=false;$('refresh').disabled=false;$('stop').disabled=false;}
+}
+$('task').addEventListener('submit',e=>{e.preventDefault();if(mode()==='act'&&!$('confirm').checked){$('error').textContent='Confirm Act mode first.';return;}clearTimeout(timer);call('run',{text:$('text').value,mode:mode(),confirm_act:$('confirm').checked});$('confirm').checked=false;});
+$('refresh').addEventListener('click',()=>call('status'));
+$('stop').addEventListener('click',()=>{if(confirm('Stop the current openSkydive task? Completed actions will not be undone.')){clearTimeout(timer);call('stop');}});
+</script></body></html>
