@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Library only. No service, activity, exported component, or permissions declared.
+         The future user-facing host must explicitly implement and declare its own
+         AccessibilityService and let the user enable it in Android Settings. -->
+</manifest>
