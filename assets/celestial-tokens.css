@@ -1,0 +1,24 @@
+/* Celestial Midnight Glass — local-first theme tokens. */
+:root {
+ color-scheme:dark;
+ --celestial-obsidian:#040C10;
+ --celestial-midnight:#081C24;
+ --celestial-cyan:#16B8A8;
+ --celestial-cyan-soft:#8CE3D7;
+ --celestial-gold:#E6C26E;
+ --celestial-gold-light:#F3D98B;
+ --celestial-gold-dark:#C89B3C;
+ --celestial-silver:#A7B9BE;
+ --celestial-text:#EFF5F4;
+ --celestial-glass:rgba(10,28,36,.52);
+ --celestial-dense:rgba(8,23,30,.94);
+ --celestial-border:rgba(172,210,209,.13);
+ --celestial-toplight:rgba(246,231,192,.32);
+ --celestial-shadow:0 12px 38px #0004,inset 0 1px #ffffff09;
+ --celestial-ease:cubic-bezier(.22,1,.36,1);
+ --celestial-dock:calc(88px + env(safe-area-inset-bottom,0px));
+ --celestial-metal:linear-gradient(145deg,#F3D98B,#E6C26E 48%,#C89B3C);
+ --ink:var(--celestial-text);--muted:var(--celestial-silver);--night:var(--celestial-obsidian);
+ --deep:var(--celestial-obsidian);--gold:var(--celestial-gold);--teal:var(--celestial-cyan);
+ --line:var(--celestial-border);--glass:var(--celestial-glass);
+}

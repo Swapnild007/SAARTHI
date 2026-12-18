@@ -1,0 +1,51 @@
+/* Unified navigation: a conversation manager, three destinations, contextual subviews. */
+#sidebar{gap:12px;padding-top:20px}
+#sidebar .brand{margin-bottom:7px}
+#sidebar .new{min-height:48px}
+#sidebar .history-heading{margin-top:14px;padding-top:12px;border-top:1px solid var(--celestial-border)}
+#sidebar #history{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:100px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#24444a transparent}
+#history .history-group{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--celestial-silver);margin:16px 4px 4px}
+#sidebar #history .history-item{min-height:46px;display:flex;align-items:center;gap:9px;flex-shrink:0;text-align:left;padding:10px 9px;border-radius:11px}
+.history-item .glyph{width:18px;height:18px;flex:none;color:var(--celestial-cyan-soft)}
+.history-item span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#sidebar #history .history-item.active{border-color:#e6c26e25;background:#e6c26e10;color:var(--celestial-gold-light)}
+#sidebar #historySearch{min-height:44px}
+#main>header{flex-shrink:0}
+#location{font-size:13px}
+#bottomNav{grid-template-columns:repeat(3,minmax(0,1fr));}
+#bottomNav button{min-height:48px;white-space:nowrap}
+#bottomNav button .glyph{width:20px;height:20px}
+#workspaceTabs:not([hidden]){display:flex;gap:6px;align-items:center;width:min(1040px,calc(100% - 32px));margin:18px auto 0;padding:5px;border-radius:16px;border:1px solid var(--celestial-border);background:var(--celestial-glass);box-shadow:var(--celestial-shadow)}
+#workspaceTabs button{flex:1;min-height:44px;background:transparent;border:1px solid transparent;color:var(--celestial-silver);border-radius:11px}
+#workspaceTabs button.active{color:var(--celestial-gold-light);background:#e6c26e12;border-color:#e6c26e25}
+#contextBack:not([hidden]){display:flex;width:min(1040px,calc(100% - 32px));margin:14px auto 0}
+#contextBackButton{background:transparent;color:var(--celestial-cyan-soft);min-height:44px;padding:6px 12px}
+.memory-knowledge-link{margin-top:22px}
+.memory-knowledge-link button{min-height:48px;width:100%;text-align:left}
+#dataUtilities{display:grid;gap:8px}
+#dataUtilities summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--celestial-cyan-soft)}
+#dataUtilities[open] button{display:block;width:100%;margin:6px 0;min-height:44px}
+.unified-eyebrow{margin-top:19px;color:var(--celestial-gold);font:500 11px/1.4 "Saarthi Devanagari",sans-serif;letter-spacing:.14em}
+#chatWelcome h2{margin-top:9px}
+#conversation[data-empty="true"]:not([hidden]){flex:1 0 auto}
+#chatArtwork{opacity:.26}
+html[data-custom-art="true"] .living-core #chatArtwork{opacity:.75}
+#main[data-view="conversation"] #chatComposer{margin-top:auto}
+@media(min-width:721px){
+ #main>header #bottomNav{display:flex;position:static;min-height:0;flex:0 1 auto;margin:0 auto;padding:3px;gap:5px;background:none;border:0;border-radius:14px;box-shadow:none;backdrop-filter:none;align-items:center}
+ #main>header #bottomNav:before{display:none}
+ #main>header #bottomNav button{display:flex;flex-direction:row;align-items:center;gap:8px;padding:6px 13px;font-size:12px;min-height:44px}
+ #main>header #bottomNav button.active:after{bottom:2px}
+}
+@media(max-width:720px){
+ #bottomNav{grid-template-columns:repeat(3,minmax(0,1fr));}
+ #main>header{gap:8px}
+ #main>header .mobile-brand{margin-right:auto}
+ #status{max-width:125px}
+ #sidebar{width:min(340px,88vw);padding-top:18px;gap:10px}
+ #sidebar #history{min-height:130px}
+ #workspaceTabs:not([hidden]){margin-top:12px}
+ #contextBack:not([hidden]){margin-top:9px}
+ .unified-eyebrow{margin-top:13px}
+}
+@media(max-height:650px) and (max-width:720px){.unified-eyebrow{margin-top:8px}#chatWelcome h2{font-size:30px}.living-core.chat-presence{width:92px}}
