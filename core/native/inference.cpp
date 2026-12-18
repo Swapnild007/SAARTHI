@@ -155,7 +155,7 @@ std::string read_pixels(VisionHandle *handle,const std::vector<unsigned char>& p
     if(!handle||!handle->projector||maxTokens<1||maxTokens>128||context<256||context>4096||
         threads<1||threads>4||timeout<1000||timeout>180000||question.empty())
         throw std::runtime_error("Invalid visual inference request");
-    const auto deadline=Clock::now()+std::chrono::milliseconds(timeout);
+    auto deadline=Clock::now()+std::chrono::milliseconds(timeout);
     const char *marker=mtmd_get_marker(handle->projector.get());
     if(!marker||question.find(marker)!=std::string::npos)throw std::runtime_error("Invalid media marker");
     // Exactly one image is attached to the image marker in the model's own chat template.
@@ -181,8 +181,7 @@ std::string read_pixels(VisionHandle *handle,const std::vector<unsigned char>& p
     cp.n_threads=threads;cp.n_threads_batch=threads;
     std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(handle->model.get(),cp),llama_free);
     if(!ctx)throw std::runtime_error("Cannot allocate visual decoder");
-    auto deadlineCopy=deadline;
-    llama_set_abort_callback(ctx.get(),timed_out,&deadlineCopy);
+    llama_set_abort_callback(ctx.get(),timed_out,&deadline);
     llama_pos n_past=0;
     if(timed_out(&deadline)||mtmd_helper_eval_chunks(handle->projector.get(),ctx.get(),chunks.get(),0,0,cp.n_batch,true,&n_past)!=0||
          timed_out(&deadline))throw std::runtime_error("Image encoding or prefill failed or exceeded deadline");
