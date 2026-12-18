@@ -1,0 +1,87 @@
+name: SAARTHI permission-free Vision Lab APK
+on:
+  push:
+    paths: ['android-vision-lab/**', 'core/**', '.github/workflows/android-vision-lab.yml']
+  pull_request:
+    paths: ['android-vision-lab/**', 'core/**', '.github/workflows/android-vision-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Verify own-app scope, approval, abstention, and model imports
+        run: |
+          mkdir -p /tmp/lab-classes
+          javac --release 17 -d /tmp/lab-classes $(find core/src core/tests -name '*.java') \
+            android-vision-lab/src/main/java/io/saarthi/visionlab/{LabSession,ModelFiles}.java \
+            android-vision-lab/tests/LabSessionTest.java
+          java -cp /tmp/lab-classes io.saarthi.visionlab.LabSessionTest
+          for t in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
+            java -cp /tmp/lab-classes io.saarthi.brain.$t
+          done
+      - name: Provision toolchain
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+      - name: Build existing native inference runtime for ARM64 (16 KiB page support)
+        run: |
+          cmake -S core/native -B /tmp/lab-native -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DSAARTHI_BUILD_VISION=ON
+          cmake --build /tmp/lab-native --target saarthi_inference --parallel 2
+          LIB=/tmp/lab-native/libsaarthi_inference.so
+          readelf -h "$LIB" | grep AArch64
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalVisionModel_nativeRead
+          python3 - "$LIB" <<'PY'
+          import subprocess,sys
+          lines=subprocess.check_output(['readelf','-lW',sys.argv[1]],text=True).splitlines()
+          align=[int(l.split()[-1],16) for l in lines if l.strip().startswith('LOAD ')]
+          assert align and all(x>=0x4000 for x in align),align
+          print("Native ELF LOAD segments are 16 KiB aligned:",align)
+          PY
+          mkdir -p android-vision-lab/src/main/jniLibs/arm64-v8a
+          cp "$LIB" android-vision-lab/src/main/jniLibs/arm64-v8a/
+      - name: Compile and verify signed APK
+        run: |
+          gradle --no-daemon -p android-vision-lab assembleDebug
+          mapfile -t APK_FILES < <(find android-vision-lab/build/outputs/apk/debug -name "*.apk" -type f)
+          test "${#APK_FILES[@]}" -eq 1
+          APK="${APK_FILES[0]}"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/zipalign" -c -P 16 4 "$APK"
+          "$TOOLS/aapt" dump badging "$APK"
+          "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/apk-permissions
+          if grep -Eq '(uses-permission|permission:)' /tmp/apk-permissions; then
+            echo "Unexpected declared permission"; exit 1
+          fi
+          "$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | tee /tmp/lab-manifest
+          if grep -Eq 'E: (service|receiver|provider|uses-permission)' /tmp/lab-manifest; then
+            echo "Unexpected exported/background capability"; exit 1
+          fi
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libsaarthi_inference.so'
+          cp "$APK" SAARTHI-Vision-Lab.apk
+          sha256sum SAARTHI-Vision-Lab.apk | tee SAARTHI-Vision-Lab.sha256
+          ls -lh SAARTHI-Vision-Lab.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SAARTHI-Vision-Lab
+          path: |
+            SAARTHI-Vision-Lab.apk
+            SAARTHI-Vision-Lab.sha256
+          if-no-files-found: error
+          retention-days: 14
