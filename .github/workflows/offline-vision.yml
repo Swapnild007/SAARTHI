@@ -1,0 +1,47 @@
+name: SAARTHI Offline Vision
+on:
+  push:
+    paths:
+      - 'core/**'
+      - '.github/workflows/offline-vision.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - '.github/workflows/offline-vision.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate pixel bounds, frame scope and vision planner integration
+        run: |
+          mkdir -p /tmp/saarthi-vision-classes
+          javac --release 17 -d /tmp/saarthi-vision-classes $(find core/src core/tests -name '*.java')
+          java -cp /tmp/saarthi-vision-classes io.saarthi.brain.VisionContractTest
+      - name: Build optional local multimodal inference
+        run: |
+          cmake -S core/native -B /tmp/saarthi-vision-native -DCMAKE_BUILD_TYPE=Release -DSAARTHI_BUILD_VISION=ON
+          cmake --build /tmp/saarthi-vision-native --target saarthi_inference --parallel 2
+          readelf --dyn-syms --wide /tmp/saarthi-vision-native/libsaarthi_inference.so | grep Java_io_saarthi_brain_LocalVisionModel_nativeRead
+      - name: Download and checksum pinned vision model and projector
+        run: |
+          base=https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/1c289caed23f23378ec6a11cd26786ba1a51bca9
+          curl --fail --location --retry 3 --max-time 360 -o /tmp/smolvlm.gguf "$base/SmolVLM-500M-Instruct-Q8_0.gguf"
+          curl --fail --location --retry 3 --max-time 360 -o /tmp/smolvlm-mmproj.gguf "$base/mmproj-SmolVLM-500M-Instruct-f16.gguf"
+          echo '9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4  /tmp/smolvlm.gguf' | sha256sum -c -
+          echo '4b2fca922e549e9b9608f4ba56f93565dd5220e935ba5570a2a864a0fcc988a6  /tmp/smolvlm-mmproj.gguf' | sha256sum -c -
+      - name: Actual pixel-only perception in isolated network namespace
+        run: |
+          sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" -- "$JAVA_HOME/bin/java" \
+            -Djava.awt.headless=true -Djava.library.path=/tmp/saarthi-vision-native \
+            -cp /tmp/saarthi-vision-classes io.saarthi.brain.RealVisionTest \
+            /tmp/smolvlm.gguf 9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4 \
+            /tmp/smolvlm-mmproj.gguf 4b2fca922e549e9b9608f4ba56f93565dd5220e935ba5570a2a864a0fcc988a6

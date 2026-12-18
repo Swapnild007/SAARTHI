@@ -124,8 +124,47 @@ upstream Python SDK or an interoperable MCP server.
   real-model benchmark tests two successive proposals on the simulated adapter,
   never actual Android interaction.
 
-Still to implement before the full product: actual screenshot-based visual
-understanding using a vision-language model, physical Android observation and
+Still to implement before the full product: validating screenshot-based visual
+understanding on diverse real screens, physical Android observation and
 execution adapter integration, native phone memory/thermal benchmarks,
 autonomous coding workspace tools, and MCP transport/protocol interoperability.
 No claims of complete openSkydive parity.
+
+
+## Local screenshot intelligence (optional, no APK)
+- `ScreenVision.Capture` takes actual packed RGB pixels, at most 1024 by
+  1024, with a frame revision and selected package. It defensively copies
+  pixels and computes the SHA-256 over dimensions and pixels. The trusted
+  future Android adapter must authenticate the capture and reject protected
+  screens. This library does not itself take Android screenshots.
+- `LocalVisionModel` loads a checksum-pinned text GGUF and matching vision
+  projector locally. The same pinned llama.cpp numerical runtime supplies
+  libmtmd, with video support disabled; our JNI interface accepts only RGB
+  images and text queries. It does not run a server or shell. Currently only
+  non-M-RoPE vision models are enabled. No second computer-use framework.
+- `SkyDiveEngine.nextWithVision` describes an authorized capture during the
+  handoff planning lifecycle, then conveys the result as **untrusted**
+  context to the existing planner. It cannot create a new control ID or
+  bypass explicit approval; the user can pause or stop. Screen capture and
+  text description are not saved by this core. A visual description may be
+  wrong; image content and model predictions are not commands.
+- Native language decoding has a deadline; the image embedding pass and
+  initial model loading may not be immediately interruptible. Thread and
+  context caps are not proof of safe temperature on a phone.
+- The test model is [SmolVLM-500M-Instruct Q8_0](https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/tree/1c289caed23f23378ec6a11cd26786ba1a51bca9)
+  (436,806,912 bytes) with its F16 projector (199,468,800 bytes), Apache-2.0.
+  Approximately 636 MB decimal / 607 MiB of downloads, separate from the
+  native library and other language model weights. Not a RAM estimate.
+- CI builds the optional JNI path and runs the real model with no network
+  namespace connectivity after initial dependency/model download. The
+  contrastive benchmark renders four UI screenshots into RGB buffers, varies
+  button color and text independently, and asks identical questions. No accessibility controls or
+  precomputed OCR results are passed. This is a narrow capability test, not
+  a general screenshot benchmark.
+- Build with `cmake -S core/native -B out/native-vision -DSAARTHI_BUILD_VISION=ON -DCMAKE_BUILD_TYPE=Release`
+  then `cmake --build out/native-vision --target saarthi_inference --parallel 2`.
+  Java production core has no java.awt dependency; the test renderer uses
+  Java AWT on GitHub's Linux host only.
+- Still pending: physical phone capture, latency, thermal and memory
+  evidence, robust OCR on real screens, pixel-coordinate grounding and
+  visual-only action proposal/verification. No automatic pixel clicks.

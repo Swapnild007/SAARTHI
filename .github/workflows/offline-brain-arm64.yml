@@ -29,11 +29,12 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Provision Android NDK only
         run: sdkmanager "ndk;27.0.12077973"
-      - name: Cross-compile offline brain for ARM64
+      - name: Cross-compile offline brain with local vision for ARM64
         run: |
           cmake -S core/native -B /tmp/saarthi-arm64 -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static \
+            -DSAARTHI_BUILD_VISION=ON
           cmake --build /tmp/saarthi-arm64 --target saarthi_inference --parallel 2
       - name: Verify architecture and JNI exports
         run: |
@@ -42,10 +43,14 @@ jobs:
           readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeOpen
           readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeGenerate
           readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeClose
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalVisionModel_nativeOpen
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalVisionModel_nativeRead
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalVisionModel_nativeClose
           sha256sum "$LIB"
       - uses: actions/upload-artifact@v4
         with:
-          name: SAARTHI-core-arm64-native
+          name: SAARTHI-core-arm64-vision-native
           path: /tmp/saarthi-arm64/libsaarthi_inference.so
           if-no-files-found: error
           retention-days: 14
+

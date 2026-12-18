@@ -64,6 +64,12 @@ public final class SkyDiveEngine {
         if(t.route!=Route.HANDOFF)throw new IllegalStateException("Drive task requires caller proposals");
         return t.session.plan(read(t));
     }
+    /** Trusted host supplies an authorized RGB capture of exactly the current app frame. */
+    public Proposal nextWithVision(String id,ScreenVision vision,ScreenVision.Capture capture){
+        Task t=task(id);
+        if(t.route!=Route.HANDOFF)throw new IllegalStateException("Drive task requires caller proposals");
+        return t.session.planVision(read(t),vision,capture);
+    }
     public Status taskStatus(String id){
         Task t=task(id);
         synchronized(t.session){

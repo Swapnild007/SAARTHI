@@ -29,6 +29,7 @@ jobs:
           javac --release 17 -d /tmp/saarthi-classes $(find core/src core/tests -name '*.java')
           java -cp /tmp/saarthi-classes io.saarthi.brain.BrainContractTest
           java -cp /tmp/saarthi-classes io.saarthi.brain.SkyDiveEngineTest
+          java -cp /tmp/saarthi-classes io.saarthi.brain.VisionContractTest
       - name: Build pinned local GGUF inference library
         run: |
           cmake -S core/native -B /tmp/saarthi-native -DCMAKE_BUILD_TYPE=Release
