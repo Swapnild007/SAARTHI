@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' version '8.9.2' }
+android {
+    namespace 'io.saarthi.operator'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.saarthi.operator'
+        minSdk 34
+        targetSdk 35
+        versionCode 1
+        versionName '0.3.0-android-operator'
+        testInstrumentationRunner 'io.saarthi.operator.OperatorInstrumentation'
+    }
+    sourceSets { main.java.srcDirs = ['src/main/java', '../core/src'] }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -31,3 +31,14 @@ Construct `OfflineAssistant` with suppliers of local checksummed language and vi
 `OfflineAssistantTest` exercises lazy model ownership, memory consent, single-operation admission, app isolation, visual and drive routes, approval, idle model unload/reload, explicit scope revocation while inference is blocked, late-result rejection, release and teardown using fake models and OS. The real Qwen two-step and SmolVLM four-layout tests use the unified interface with real model inference but simulated adapter actions. Their accuracy scope remains narrow. Android CI packages only the AAR and verifies the unified class is included.
 
 The next development gate is richer real-world visual understanding and measured device resource usage, followed by integration of native knowledge retrieval and coding tools. Do not mark this phase as production release or assert physical Android control.
+
+## Android operator acceptance gate (after Vision Lab)
+
+The permission-free Vision Lab launched on the user's OPPO Find X9, but it is not the
+requested Android computer-use functionality. The separate `android-operator` host
+keeps the same canonical `SkyDiveEngine` lifecycle and dispatches supported, real Android
+intent capabilities (app launch, note editor, calendar draft, and a user-selected text
+document). No large model download is needed to validate this boundary. It does not
+implement full upstream desktop/MCP parity, arbitrary screen automation, or unrestricted
+Accessibility. The earlier app and vision test remain distinct; only the operator is the
+current phone execution acceptance gate. See [operator instructions](../android-operator/README.md).

@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only discover publicly launchable activities and the specific supported handoffs. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent><action android:name="android.intent.action.CREATE_NOTE"/></intent>
+        <intent><action android:name="android.intent.action.INSERT"/><data android:scheme="content"/></intent>
+        <intent><action android:name="android.intent.action.CREATE_DOCUMENT"/><data android:mimeType="text/plain"/></intent>
+    </queries>
+    <application android:label="SAARTHI Operator" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
+        <activity android:name=".OperatorActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

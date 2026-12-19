@@ -1,0 +1,103 @@
+package io.saarthi.operator;
+
+import android.app.*;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.*;
+import android.widget.*;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.function.Predicate;
+
+/** Emulator-only instrumentation. Production APK contains no UiAutomation or test fixture. */
+public final class OperatorInstrumentation extends Instrumentation {
+    private OperatorActivity activity;
+    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onStart(){
+        Bundle result=new Bundle();
+        try{
+            Intent intent=new Intent(getTargetContext(),OperatorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity=(OperatorActivity)startActivitySync(intent);
+            waitPackage(p->p.equals("io.saarthi.operator"));
+            enter("Open SAARTHI QA Target",1);
+            click("Review task");expectText("Dry run");
+            click("Finish preview (no action)");expectText("No Android action was dispatched");
+            waitPackage(p->p.equals("io.saarthi.operator"));
+
+            enter("Open SAARTHI QA Target",0);
+            click("Review task");expectText("Waiting for approval");
+            waitPackage(p->p.equals("io.saarthi.operator"));
+            click("Approve handoff");
+            waitPackage(p->p.equals("io.saarthi.operator.test"));
+            getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            waitPackage(p->p.equals("io.saarthi.operator"));
+            expectText("Returned from Android handoff");
+            click("I verified the result");expectText("Task complete");
+
+            enter("Create text file saarthi-qa.txt: QA text",0);
+            click("Review task");expectText("Waiting for approval");
+            click("Approve handoff");
+            waitPackage(p->p.contains("documentsui"));
+            getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            waitPackage(p->p.equals("io.saarthi.operator"));
+            expectText("Document creation cancelled");
+            result.putString("SAARTHI_SMOKE_PASS","true");
+            result.putString("verified","Real external app launch, no-action Dry run, explicit result verification, real Android document picker, cancelled picker writes nothing.");
+            finish(Activity.RESULT_OK,result);
+        }catch(Throwable failure){
+            result.putString("SAARTHI_SMOKE_PASS","false");
+            result.putString("failure",failure.toString());
+            finish(Activity.RESULT_CANCELED,result);
+        }
+    }
+    private void enter(String text,int mode){
+        runOnMainSync(()->{
+            View root=activity.getWindow().getDecorView();
+            EditText edit=(EditText)find(root,v->v instanceof EditText);
+            edit.setText(text);
+            // Mode picker is the second spinner; installed-app picker is first.
+            java.util.ArrayList<Spinner> spinners=new java.util.ArrayList<>();collect(root,spinners);
+            if(spinners.size()!=2)throw new AssertionError("Expected two spinners");
+            spinners.get(1).setSelection(mode);
+        });
+        waitForIdleSync();
+    }
+    private void click(String label){
+        runOnMainSync(()->{
+            View button=find(activity.getWindow().getDecorView(),v->v instanceof Button b&&b.isShown()&&b.getText().toString().equals(label));
+            if(button==null||!button.isEnabled())throw new AssertionError("Button unavailable: "+label);
+            button.performClick();
+        });
+        waitForIdleSync();
+    }
+    private void expectText(String part){
+        long end=SystemClock.uptimeMillis()+8000;
+        while(SystemClock.uptimeMillis()<end){
+            boolean[] present={false};runOnMainSync(()->present[0]=find(activity.getWindow().getDecorView(),v->v instanceof TextView t&&t.getText().toString().contains(part))!=null);
+            if(present[0])return;SystemClock.sleep(200);
+        }
+        throw new AssertionError("Expected status: "+part);
+    }
+    private void waitPackage(Predicate<String> expected){
+        long end=SystemClock.uptimeMillis()+15000;String last="";
+        while(SystemClock.uptimeMillis()<end){
+            AccessibilityNodeInfo node=getUiAutomation().getRootInActiveWindow();
+            if(node!=null){
+                last=String.valueOf(node.getPackageName());
+                node.recycle();
+                if(expected.test(last))return;
+            }
+            SystemClock.sleep(250);
+        }
+        throw new AssertionError("Unexpected foreground package: "+last);
+    }
+    private static View find(View v,Predicate<View> predicate){
+        if(predicate.test(v))return v;
+        if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++){View found=find(g.getChildAt(i),predicate);if(found!=null)return found;}
+        return null;
+    }
+    private static void collect(View v,java.util.List<Spinner> result){
+        if(v instanceof Spinner s)result.add(s);
+        if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)collect(g.getChildAt(i),result);
+    }
+}
