@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Fixture is included only in the CI instrumentation APK, never the user APK. -->
+    <application>
+        <activity android:name="io.saarthi.operator.OperatorFixtureActivity" android:exported="true"
+            android:label="SAARTHI QA Target">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

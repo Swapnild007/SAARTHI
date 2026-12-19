@@ -1,0 +1,11 @@
+plugins { id 'com.android.library' version '8.9.2' }
+android {
+    namespace 'io.saarthi.adapter'
+    compileSdk 35
+    defaultConfig { minSdk 34 }
+    sourceSets { main.java.srcDirs = ['src/main/java', '../core/src'] }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

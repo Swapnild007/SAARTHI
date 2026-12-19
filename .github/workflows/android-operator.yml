@@ -1,0 +1,154 @@
+name: SAARTHI Android operator APK
+on:
+  push:
+    paths: ['android-operator/**', 'core/**', '.github/workflows/android-operator.yml']
+  pull_request:
+    paths: ['android-operator/**', 'core/**', '.github/workflows/android-operator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-operator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Verify openSkydive handoff and drive contracts
+        run: |
+          mkdir -p /tmp/operator-classes
+          javac --release 17 -d /tmp/operator-classes $(find core/src core/tests -name '*.java') \
+            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask,VoiceCommands,OfflineText}.java \
+            android-operator/tests/{OperatorContractTest,VoiceContractTest,OfflineTextContractTest}.java
+          java -cp /tmp/operator-classes io.saarthi.operator.OperatorContractTest
+          java -cp /tmp/operator-classes io.saarthi.operator.VoiceContractTest
+          java -cp /tmp/operator-classes io.saarthi.operator.OfflineTextContractTest
+          for t in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
+            java -cp /tmp/operator-classes io.saarthi.brain.$t
+          done
+      - name: Provision SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+      - name: Build offline text inference for 64-bit ARM phones
+        run: |
+          cmake -S core/native -B /tmp/operator-native -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DSAARTHI_BUILD_VISION=OFF
+          cmake --build /tmp/operator-native --target saarthi_inference --parallel 2
+          LIB=/tmp/operator-native/libsaarthi_inference.so
+          readelf -h "$LIB" | grep AArch64
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeGenerate
+          python3 - "$LIB" <<'PYCODE'
+          import subprocess,sys
+          headers=subprocess.check_output(['readelf','-lW',sys.argv[1]],text=True)
+          align=[int(line.split()[-1],16) for line in headers.splitlines() if line.strip().startswith('LOAD ')]
+          assert align and all(x>=0x4000 for x in align),align
+          PYCODE
+          mkdir -p android-operator/src/main/jniLibs/arm64-v8a
+          cp "$LIB" android-operator/src/main/jniLibs/arm64-v8a/
+      - name: Build and audit signed Android operator
+        run: |
+          gradle --no-daemon -p android-operator assembleDebug assembleDebugAndroidTest
+          mapfile -t APKS < <(find android-operator/build/outputs/apk/debug -name "*.apk" -type f)
+          test "${#APKS[@]}" -eq 1
+          APK="${APKS[0]}"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/zipalign" -c -P 16 4 "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libsaarthi_inference.so'
+          "$TOOLS/aapt" dump badging "$APK"
+          "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/operator-permissions
+          # The only permitted runtime access is the optional, user-granted microphone.
+          test "$(grep -c "^uses-permission:" /tmp/operator-permissions)" -eq 1
+          grep -Fx "uses-permission: name='android.permission.RECORD_AUDIO'" /tmp/operator-permissions
+          if grep -E '^(uses-permission|permission):' /tmp/operator-permissions | grep -v "name='android.permission.RECORD_AUDIO'"; then
+            echo "Unexpected declared permission"; exit 1
+          fi
+          "$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | tee /tmp/operator-manifest
+          if grep -Eq 'E: (service|receiver|provider|instrumentation)' /tmp/operator-manifest; then
+            echo "Unexpected background or test capability"; exit 1
+          fi
+          cp "$APK" SAARTHI-Android-Operator.apk
+          sha256sum SAARTHI-Android-Operator.apk | tee SAARTHI-Android-Operator.sha256
+          ls -lh SAARTHI-Android-Operator.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SAARTHI-Android-Operator
+          path: |
+            SAARTHI-Android-Operator.apk
+            SAARTHI-Android-Operator.sha256
+          if-no-files-found: error
+          retention-days: 14
+  emulator-smoke:
+    # One isolated emulator on branch pushes, not duplicated on pull-request and push events.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Provision emulator and build test-only APK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          gradle --no-daemon -p android-operator assembleDebug assembleDebugAndroidTest
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/saarthi-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_EMULATOR_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name saarthi-ci --path "$ANDROID_AVD_HOME/saarthi-ci.avd" --package "system-images;android-35;google_apis;x86_64"
+          avdmanager list avd
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/saarthi-ci.avd/config.ini"
+          # Some SDK tool versions write the pointer in a different user directory.
+          # Recreate only the pointer to the explicit, verified AVD configuration.
+          if [[ ! -f "$ANDROID_AVD_HOME/saarthi-ci.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/saarthi-ci.avd" > "$ANDROID_AVD_HOME/saarthi-ci.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx saarthi-ci
+      - name: Boot isolated Android emulator and test real handoffs
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd saarthi-ci -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none > /tmp/operator-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          trap 'adb emu kill || true; kill "$EMULATOR_PID" 2>/dev/null || true; tail -60 /tmp/operator-emulator.log || true' EXIT
+          for i in {1..90}; do
+            kill -0 "$EMULATOR_PID" || { cat /tmp/operator-emulator.log; exit 1; }
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
+            sleep 2
+          done
+          adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'
+          for i in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          mapfile -t MAIN < <(find android-operator/build/outputs/apk/debug -name '*.apk' -type f)
+          mapfile -t TEST < <(find android-operator/build/outputs/apk/androidTest/debug -name '*.apk' -type f)
+          test "${#MAIN[@]}" -eq 1 && test "${#TEST[@]}" -eq 1
+          adb install -t "${MAIN[0]}"
+          adb install -t "${TEST[0]}"
+          timeout 150 adb shell am instrument -w -r io.saarthi.operator.test/io.saarthi.operator.OperatorInstrumentation | tee /tmp/operator-smoke.log
+          grep -F 'SAARTHI_SMOKE_PASS=true' /tmp/operator-smoke.log
