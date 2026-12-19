@@ -11,6 +11,9 @@ final class VoiceCommands {
     private static final Pattern SPOKEN_LAUNCH=Pattern.compile("(?i)^(?:open|launch|start)\\s+(.+)$");
     private static final Pattern CALENDAR=Pattern.compile("(?is)^draft (?:a )?calendar event (?:called|named|titled|with title)\\s+(.+)$");
     private static final Pattern SPOKEN_FILE=Pattern.compile("(?is)^((?:create|write) (?:a )?text file (?:named )?)([A-Za-z0-9][A-Za-z0-9_. -]{0,59})\\s+dot\\s+txt\\s+containing\\s+(.+)$");
+    // An unparseable alternative can still change whether or what the user wants to run.
+    private static final Pattern ALTERNATE_ACTION=Pattern.compile(
+            "(?i)\\b(?:open|launch|start|draft|create|write|cancel|stop|don't|don’t|do\\s+not)\\b");
     static Commands.Command resolve(String raw,List<Commands.AppTarget> installed){
         if(raw==null||raw.length()>Commands.MAX_BODY+100)throw new IllegalArgumentException("No supported command heard");
         String text=raw.strip().replaceFirst("(?i)^(?:hey\\s+)?saarthi(?:[,:]\\s*|\\s+)","")
@@ -43,7 +46,10 @@ final class VoiceCommands {
         boolean conflict=false;
         for(int i=1;i<Math.min(alternatives.size(),5);i++){
             try{if(!resolve(alternatives.get(i),installed).equals(command))conflict=true;}
-            catch(IllegalArgumentException ignored){}
+            catch(IllegalArgumentException ignored){
+                String alternative=alternatives.get(i);
+                if(alternative!=null&&ALTERNATE_ACTION.matcher(alternative).find())conflict=true;
+            }
         }
         float score=confidence!=null&&confidence.length>0?confidence[0]:-1;
         boolean confidenceOkay=score==-1f||Float.isFinite(score)&&score>=MIN_CONFIDENCE&&score<=1f;

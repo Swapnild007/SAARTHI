@@ -28,6 +28,11 @@ public final class VoiceContractTest {
         check(VoiceCommands.fromFinalResults(List.of("Open Calculator"),null,APPS).quickLaunch());
         check(!VoiceCommands.fromFinalResults(List.of("Open Calculator","Open Clock"),new float[]{.95f,.80f},APPS).quickLaunch());
         check(VoiceCommands.fromFinalResults(List.of("Open Calculator","Launch Calculator"),new float[]{.95f,.80f},APPS).quickLaunch());
+        for(String alternative:List.of("Don't open Calculator","Do not launch Calculator","Cancel that","Open Calendar app now","Open Calculator and send message")){
+            var ambiguous=VoiceCommands.fromFinalResults(List.of("Open Calculator",alternative),new float[]{.95f,.80f},APPS);
+            check(!ambiguous.quickLaunch()&&ambiguous.command().equals(OPEN));
+        }
+        check(VoiceCommands.fromFinalResults(List.of("Open Calculator","Uh"),new float[]{.95f,.20f},APPS).quickLaunch());
         var conflict=VoiceCommands.fromFinalResults(List.of("Open Calculator","Create text file a.txt: Hi"),new float[]{.95f,.70f},APPS);
         check(!conflict.quickLaunch()&&conflict.command().equals(OPEN));
         check(VoiceCommands.fromFinalResults(List.of("Don't open calculator","Open calculator"),new float[]{.99f,.95f},APPS).command()==null);
