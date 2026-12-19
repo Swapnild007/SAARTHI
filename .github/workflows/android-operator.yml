@@ -28,15 +28,34 @@ jobs:
         run: |
           mkdir -p /tmp/operator-classes
           javac --release 17 -d /tmp/operator-classes $(find core/src core/tests -name '*.java') \
-            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask,VoiceCommands}.java \
-            android-operator/tests/{OperatorContractTest,VoiceContractTest}.java
+            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask,VoiceCommands,OfflineText}.java \
+            android-operator/tests/{OperatorContractTest,VoiceContractTest,OfflineTextContractTest}.java
           java -cp /tmp/operator-classes io.saarthi.operator.OperatorContractTest
           java -cp /tmp/operator-classes io.saarthi.operator.VoiceContractTest
+          java -cp /tmp/operator-classes io.saarthi.operator.OfflineTextContractTest
           for t in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
             java -cp /tmp/operator-classes io.saarthi.brain.$t
           done
       - name: Provision SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+      - name: Build offline text inference for 64-bit ARM phones
+        run: |
+          cmake -S core/native -B /tmp/operator-native -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DSAARTHI_BUILD_VISION=OFF
+          cmake --build /tmp/operator-native --target saarthi_inference --parallel 2
+          LIB=/tmp/operator-native/libsaarthi_inference.so
+          readelf -h "$LIB" | grep AArch64
+          readelf --dyn-syms --wide "$LIB" | grep Java_io_saarthi_brain_LocalGgufModel_nativeGenerate
+          python3 - "$LIB" <<'PYCODE'
+          import subprocess,sys
+          headers=subprocess.check_output(['readelf','-lW',sys.argv[1]],text=True)
+          align=[int(line.split()[-1],16) for line in headers.splitlines() if line.strip().startswith('LOAD ')]
+          assert align and all(x>=0x4000 for x in align),align
+          PYCODE
+          mkdir -p android-operator/src/main/jniLibs/arm64-v8a
+          cp "$LIB" android-operator/src/main/jniLibs/arm64-v8a/
       - name: Build and audit signed Android operator
         run: |
           gradle --no-daemon -p android-operator assembleDebug assembleDebugAndroidTest
@@ -45,6 +64,8 @@ jobs:
           APK="${APKS[0]}"
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/zipalign" -c -P 16 4 "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libsaarthi_inference.so'
           "$TOOLS/aapt" dump badging "$APK"
           "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/operator-permissions
           # The only permitted runtime access is the optional, user-granted microphone.

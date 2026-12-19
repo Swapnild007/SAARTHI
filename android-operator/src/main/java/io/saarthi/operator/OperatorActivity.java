@@ -26,7 +26,7 @@ public final class OperatorActivity extends Activity {
     private LocalSpeech speech;
     private EditText goal;
     private TextView review,status,capability;
-    private Button speak,more,start,approve,stop,yes,no,appChoice,refreshApps,noteExample,calendarExample,fileExample;
+    private Button speak,askOffline,more,start,approve,stop,yes,no,appChoice,refreshApps,noteExample,calendarExample,fileExample;
     private OperatorTask task;
     private boolean leftForHandoff,writing,foreground,quickHandoff;
     private volatile boolean destroyed,writeCancelled;
@@ -69,6 +69,10 @@ public final class OperatorActivity extends Activity {
         goal.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Commands.MAX_BODY+100)});
         body.addView(goal,new LinearLayout.LayoutParams(-1,-2));
         start=button(body,"Run command",v->submit());
+        askOffline=button(body,"Ask offline",v->{
+            if(foreground&&!active()&&!writing&&!speech.listening())
+                startActivity(new Intent(this,OfflineTextActivity.class));
+        });
         review=label("",15);review.setTextIsSelectable(true);body.addView(review);
         approve=button(body,"Approve handoff",v->approve());
         yes=button(body,"I verified the result",v->finish(true));
@@ -143,7 +147,7 @@ public final class OperatorActivity extends Activity {
     private boolean active(){return task!=null&&task.stage()!=OperatorTask.Stage.COMPLETE&&task.stage()!=OperatorTask.Stage.STOPPED&&task.stage()!=OperatorTask.Stage.HANDOFF_SENT;}
     private void refresh(){
         boolean listening=speech.listening(),idle=!active()&&!writing&&!listening;
-        for(View v:List.of(goal,appPicker,modePicker,start,appChoice,refreshApps,noteExample,calendarExample,fileExample,languagePicker,reviewLaunch,more))v.setEnabled(idle);
+        for(View v:List.of(goal,appPicker,modePicker,start,appChoice,refreshApps,noteExample,calendarExample,fileExample,languagePicker,reviewLaunch,more,askOffline))v.setEnabled(idle);
         speak.setEnabled(idle||listening);speak.setText(listening?"Cancel listening":"Speak & run");
         if(idle&&apps.isEmpty())appChoice.setEnabled(false);
         boolean waiting=active()&&task.stage()==OperatorTask.Stage.REVIEW;

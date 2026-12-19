@@ -96,3 +96,19 @@ References:
 - [Android Intent API](https://developer.android.com/reference/android/content/Intent)
 - [Google Play Protect developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)
 - [Google Play Accessibility API policy](https://support.google.com/googleplay/android-developer/answer/10964491)
+
+### Offline text preview (0.5)
+
+On an ARM64 Android 14+ phone, use **Ask offline** to import the
+[Qwen2.5-0.5B-Instruct Q4_K_M GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf)
+from Android Files once. SAARTHI verifies the same SHA-256 as the core CI,
+copies the file to app-private storage, and loads the model locally for each
+question. The download and app copy take roughly 491 MB each. The file picker
+does not grant broad storage access. The model can be removed in the same screen.
+
+This is short text generation only, with a two-thread cap, up to 128 generated
+tokens and a 45-second decode deadline. It cannot dispatch any app action,
+write notes, or use the internet. Prompts and replies are not saved by the
+screen. Closing the screen discards late results; the current native request
+may run until its deadline. ARM64 build verification and emulator navigation
+do not verify reply quality, latency or thermals on a real phone.

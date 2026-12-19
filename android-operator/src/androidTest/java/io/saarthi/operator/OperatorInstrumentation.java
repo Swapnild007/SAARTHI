@@ -50,8 +50,22 @@ public final class OperatorInstrumentation extends Instrumentation {
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
             waitPackage(p->p.equals("io.saarthi.operator"));
             expectText("Document creation cancelled");
+            var monitor=addMonitor(OfflineTextActivity.class.getName(),null,false);
+            click("Ask offline");
+            Activity text=waitForMonitorWithTimeout(monitor,8000);
+            if(text==null)throw new AssertionError("Ask offline did not open the in-app screen");
+            runOnMainSync(()->{
+                View root=text.getWindow().getDecorView();
+                View generate=find(root,v->v instanceof Button b&&b.getText().toString().equals("Generate offline reply"));
+                if(generate==null||generate.isEnabled())throw new AssertionError("Generation must be disabled without a model");
+                View notice=find(root,v->v instanceof TextView t&&(t.getText().toString().contains("needs a 64-bit ARM phone")
+                    ||t.getText().toString().contains("Import the model to generate")));
+                if(notice==null)throw new AssertionError("Expected an honest offline readiness message");
+                text.finish();
+            });
+            waitForIdleSync();
             result.putString("SAARTHI_SMOKE_PASS","true");
-            result.putString("verified","Direct and reviewed real external app launches, no-action Dry run, explicit result verification, real Android document picker, cancelled picker writes nothing. No microphone inference tested.");
+            result.putString("verified","Direct and reviewed real external app launches, no-action Dry run, explicit result verification, real Android document picker, cancelled picker writes nothing. Offline text screen opens and refuses generation without a model. No microphone or model inference tested.");
             finish(Activity.RESULT_OK,result);
         }catch(Throwable failure){
             result.putString("SAARTHI_SMOKE_PASS","false");
