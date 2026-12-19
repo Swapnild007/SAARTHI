@@ -28,9 +28,10 @@ jobs:
         run: |
           mkdir -p /tmp/operator-classes
           javac --release 17 -d /tmp/operator-classes $(find core/src core/tests -name '*.java') \
-            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask}.java \
-            android-operator/tests/OperatorContractTest.java
+            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask,VoiceCommands}.java \
+            android-operator/tests/{OperatorContractTest,VoiceContractTest}.java
           java -cp /tmp/operator-classes io.saarthi.operator.OperatorContractTest
+          java -cp /tmp/operator-classes io.saarthi.operator.VoiceContractTest
           for t in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
             java -cp /tmp/operator-classes io.saarthi.brain.$t
           done
@@ -46,11 +47,14 @@ jobs:
           "$TOOLS/apksigner" verify --verbose "$APK"
           "$TOOLS/aapt" dump badging "$APK"
           "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/operator-permissions
-          if grep -Eq '(uses-permission|permission:)' /tmp/operator-permissions; then
+          # The only permitted runtime access is the optional, user-granted microphone.
+          test "$(grep -c "^uses-permission:" /tmp/operator-permissions)" -eq 1
+          grep -Fx "uses-permission: name='android.permission.RECORD_AUDIO'" /tmp/operator-permissions
+          if grep -E '^(uses-permission|permission):' /tmp/operator-permissions | grep -v "name='android.permission.RECORD_AUDIO'"; then
             echo "Unexpected declared permission"; exit 1
           fi
           "$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | tee /tmp/operator-manifest
-          if grep -Eq 'E: (service|receiver|provider|uses-permission|instrumentation)' /tmp/operator-manifest; then
+          if grep -Eq 'E: (service|receiver|provider|instrumentation)' /tmp/operator-manifest; then
             echo "Unexpected background or test capability"; exit 1
           fi
           cp "$APK" SAARTHI-Android-Operator.apk

@@ -17,15 +17,18 @@ import static io.saarthi.brain.PhoneBrain.*;
 
 /** Foreground Android host for real, explicitly approved public intent handoffs. */
 public final class OperatorActivity extends Activity {
-    private static final int DOCUMENT=41;
+    private static final int DOCUMENT=41,MICROPHONE=42;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private List<Commands.AppTarget> apps=List.of();
-    private Spinner appPicker,modePicker;
+    private Spinner appPicker,modePicker,languagePicker;
+    private CheckBox reviewLaunch;
+    private LinearLayout advanced;
+    private LocalSpeech speech;
     private EditText goal;
     private TextView review,status,capability;
-    private Button start,approve,stop,yes,no,appChoice,refreshApps,noteExample,calendarExample,fileExample;
+    private Button speak,more,start,approve,stop,yes,no,appChoice,refreshApps,noteExample,calendarExample,fileExample;
     private OperatorTask task;
-    private boolean leftForHandoff,writing;
+    private boolean leftForHandoff,writing,foreground,quickHandoff;
     private volatile boolean destroyed,writeCancelled;
     private final OperatorTask.Gateway gateway=new OperatorTask.Gateway(){
         public boolean available(Commands.Command command){return canDispatch(command);}
@@ -51,34 +54,50 @@ public final class OperatorActivity extends Activity {
             var bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
+        speech=new LocalSpeech(this);
         TextView header=label("SAARTHI",32);header.setTextColor(0xffead398);body.addView(header);
-        body.addView(label("openSkydive-inspired Android operator",17));
-        body.addView(label("Local command mode • No model download • No screen-control permission",14));
-        capability=label("",14);body.addView(capability);
-        body.addView(label("Task",19));
+        body.addView(label("Voice-first Android operator",17));
+        body.addView(label("Say “Open Calculator”. App launches run immediately; other actions ask first.",15));
+        speak=button(body,"Speak & run",v->speak());
+        speak.setTextSize(21);speak.setMinHeight(dp(64));speak.setTextColor(0xff081c24);
+        android.graphics.drawable.GradientDrawable micSurface=new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xfff4dc9e,0xffbca06c});
+        micSurface.setCornerRadius(dp(20));speak.setBackground(micSurface);
+        status=label("Ready. Tap to speak or type a command.",17);status.setTextColor(0xffb5e7d7);body.addView(status);
         goal=new EditText(this);goal.setTextColor(0xffedf7f6);goal.setHintTextColor(0xffa6c4c8);
-        goal.setHint("Open Calculator");goal.setTextSize(17);goal.setMinLines(2);goal.setMaxLines(6);
+        goal.setHint("Type instead…");goal.setTextSize(17);goal.setMinLines(1);goal.setMaxLines(4);
         goal.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Commands.MAX_BODY+100)});
         body.addView(goal,new LinearLayout.LayoutParams(-1,-2));
-        body.addView(label("Installed apps",14));
-        appPicker=new Spinner(this);body.addView(appPicker);
-        appChoice=button(body,"Use selected app",v->{int n=appPicker.getSelectedItemPosition();if(n>=0&&n<apps.size())goal.setText("Open "+apps.get(n).pickerLabel());});
-        refreshApps=button(body,"Refresh app list",v->loadApps());
-        noteExample=button(body,"Open note editor",v->goal.setText("Open note editor"));
-        calendarExample=button(body,"Draft calendar event",v->goal.setText("Draft calendar event: SAARTHI test"));
-        fileExample=button(body,"Create a real text file",v->goal.setText("Create text file saarthi-test.txt: Hello from SAARTHI"));
-        body.addView(label("Execution mode",15));
-        modePicker=new Spinner(this);
-        var modes=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,List.of("Act — ask before handoff","Dry — preview only","Guide — do it yourself"));
-        modes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);modePicker.setAdapter(modes);body.addView(modePicker);
-        start=button(body,"Review task",v->submit());
-        status=label("Enter a supported task to start.",17);status.setTextColor(0xffb5e7d7);body.addView(status);
+        start=button(body,"Run command",v->submit());
         review=label("",15);review.setTextIsSelectable(true);body.addView(review);
         approve=button(body,"Approve handoff",v->approve());
         yes=button(body,"I verified the result",v->finish(true));
         no=button(body,"The result did not work",v->finish(false));
         stop=button(body,"Stop task",v->stopTask());
-        body.addView(label("This version launches real apps and uses documented Android handoffs. It does not read or tap other apps' screens, run Python, send messages, or change settings. The upstream desktop MCP server is not exposed.",13));
+        more=button(body,"More options",v->{
+            boolean open=advanced.getVisibility()!=View.VISIBLE;
+            advanced.setVisibility(open?View.VISIBLE:View.GONE);more.setText(open?"Hide options":"More options");
+        });
+        advanced=new LinearLayout(this);advanced.setOrientation(LinearLayout.VERTICAL);body.addView(advanced);
+        capability=label("",14);advanced.addView(capability);
+        advanced.addView(label("Installed apps",14));
+        appPicker=new Spinner(this);advanced.addView(appPicker);
+        appChoice=button(advanced,"Use selected app",v->{int n=appPicker.getSelectedItemPosition();if(n>=0&&n<apps.size())goal.setText("Open "+apps.get(n).pickerLabel());});
+        refreshApps=button(advanced,"Refresh app list",v->loadApps());
+        noteExample=button(advanced,"Open note editor",v->goal.setText("Open note editor"));
+        calendarExample=button(advanced,"Draft calendar event",v->goal.setText("Draft calendar event: SAARTHI test"));
+        fileExample=button(advanced,"Create a real text file",v->goal.setText("Create text file saarthi-test.txt: Hello from SAARTHI"));
+        advanced.addView(label("Execution mode",15));
+        modePicker=new Spinner(this);
+        var modes=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,List.of("Act","Dry — preview only","Guide — do it yourself"));
+        modes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);modePicker.setAdapter(modes);advanced.addView(modePicker);
+        reviewLaunch=new CheckBox(this);reviewLaunch.setText("Review app launches before opening");reviewLaunch.setTextColor(0xffe2eff0);advanced.addView(reviewLaunch);
+        advanced.addView(label("Speech language",15));
+        languagePicker=new Spinner(this);
+        var languages=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,List.of("English (India)","English (US)","English (UK)"));
+        languages.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);languagePicker.setAdapter(languages);advanced.addView(languagePicker);
+        advanced.setVisibility(View.GONE);
+        body.addView(label("Only listens after you tap. On-device speech support depends on your phone. No cloud fallback or automatic screen control.",13));
         loadApps();refresh();
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -121,10 +140,11 @@ public final class OperatorActivity extends Activity {
     private Mode selectedMode(){
         return switch(modePicker.getSelectedItemPosition()){case 1->Mode.DRY;case 2->Mode.GUIDE;default->Mode.ACT;};
     }
-    private boolean active(){return task!=null&&task.stage()!=OperatorTask.Stage.COMPLETE&&task.stage()!=OperatorTask.Stage.STOPPED;}
+    private boolean active(){return task!=null&&task.stage()!=OperatorTask.Stage.COMPLETE&&task.stage()!=OperatorTask.Stage.STOPPED&&task.stage()!=OperatorTask.Stage.HANDOFF_SENT;}
     private void refresh(){
-        boolean idle=!active()&&!writing;
-        for(View v:List.of(goal,appPicker,modePicker,start,appChoice,refreshApps,noteExample,calendarExample,fileExample))v.setEnabled(idle);
+        boolean listening=speech.listening(),idle=!active()&&!writing&&!listening;
+        for(View v:List.of(goal,appPicker,modePicker,start,appChoice,refreshApps,noteExample,calendarExample,fileExample,languagePicker,reviewLaunch,more))v.setEnabled(idle);
+        speak.setEnabled(idle||listening);speak.setText(listening?"Cancel listening":"Speak & run");
         if(idle&&apps.isEmpty())appChoice.setEnabled(false);
         boolean waiting=active()&&task.stage()==OperatorTask.Stage.REVIEW;
         approve.setVisibility(waiting?View.VISIBLE:View.GONE);
@@ -136,20 +156,65 @@ public final class OperatorActivity extends Activity {
         stop.setVisibility(active()?View.VISIBLE:View.GONE);
     }
     private void hideKeyboard(){var manager=getSystemService(InputMethodManager.class);if(manager!=null)manager.hideSoftInputFromWindow(goal.getWindowToken(),0);}
-    private void submit(){
-        if(active()||writing)return;
+    private void speak(){
+        if(speech.listening()){speech.cancel();status.setText("Listening cancelled.");refresh();return;}
+        if(!foreground||!hasWindowFocus()||active()||writing)return;
         hideKeyboard();
+        if(!LocalSpeech.available(this)){
+            status.setText("Offline speech service unavailable on this device. Type a command instead.");
+            return;
+        }
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},MICROPHONE);return;
+        }
+        String locale=switch(languagePicker.getSelectedItemPosition()){case 1->"en-US";case 2->"en-GB";default->"en-IN";};
+        speech.start(locale,new LocalSpeech.Listener(){
+            public void status(String text){if(foreground&&!destroyed){OperatorActivity.this.status.setText(text);refresh();}}
+            public void failed(String reason){if(foreground&&!destroyed){OperatorActivity.this.status.setText(reason);refresh();}}
+            public void finished(List<String> alternatives,float[] confidence){
+                if(!foreground||!hasWindowFocus()||destroyed||active()||writing){refresh();return;}
+                var result=VoiceCommands.fromFinalResults(alternatives,confidence,discoverApps());
+                goal.setText(result.transcript());
+                if(result.command()==null){status.setText(result.reason());refresh();return;}
+                begin(result.command(),result.quickLaunch(),result.reason());
+            }
+        });
+        refresh();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==MICROPHONE&&!destroyed){
+            status.setText(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?
+                "Microphone allowed. Tap Speak & run to start.":"Microphone not allowed. You can still type a command.");
+            refresh();
+        }
+    }
+    private void submit(){
+        if(!foreground||active()||writing||speech.listening())return;
+        hideKeyboard();
+        try{begin(VoiceCommands.resolve(goal.getText().toString(),discoverApps()),true,"");}
+        catch(RuntimeException e){status.setText("Cannot start: "+e.getMessage());review.setText("");refresh();}
+    }
+    private void begin(Commands.Command command,boolean quickAllowed,String reason){
+        quickHandoff=false;
         try{
-            var command=Commands.parse(goal.getText().toString(),discoverApps());
             var mode=selectedMode();
             task=new OperatorTask(command,mode,io.saarthi.brain.SkyDiveEngine.Route.HANDOFF,gateway);
             review.setText(command.review()+(mode==Mode.GUIDE?"\n\nGuide: "+command.guide():""));
-            status.setText(switch(mode){
-                case ACT -> "Waiting for approval • no action taken";
-                case DRY -> "Dry run • no action will be taken";
-                case GUIDE -> "Guide • complete the task manually, then return";
-            });
-        }catch(RuntimeException e){task=null;review.setText("");status.setText("Cannot start: "+e.getMessage());}
+            if(VoiceCommands.shouldQuickLaunch(command,mode,quickAllowed,reviewLaunch.isChecked())){
+                // The explicit Speak & run / Run command gesture authorizes this exact harmless launch.
+                quickHandoff=true;
+                var receipt=task.approveQuickLaunch();
+                status.setText(receipt.accepted()?"Opening "+command.app().label()+"…":"Not executed: "+receipt.explanation());
+                if(!receipt.accepted())quickHandoff=false;
+            }else{
+                status.setText(switch(mode){
+                    case ACT -> (reason.isBlank()?"Waiting for approval • no action taken":reason+" No action taken.");
+                    case DRY -> "Dry run • no action will be taken";
+                    case GUIDE -> "Guide • complete the task manually, then return";
+                });
+            }
+        }catch(RuntimeException e){if(task!=null)task.stop();task=null;quickHandoff=false;review.setText("");status.setText("Cannot start: "+e.getMessage());}
         refresh();
     }
     private void approve(){
@@ -180,17 +245,26 @@ public final class OperatorActivity extends Activity {
         refresh();
     }
     @Override protected void onPause(){
+        foreground=false;
+        if(speech.listening()){speech.cancel();status.setText("Listening stopped when SAARTHI left the foreground.");refresh();}
         if(active()&&task.stage()==OperatorTask.Stage.AWAITING_EXTERNAL&&task.command().kind()!=Commands.Kind.TEXT_FILE)leftForHandoff=true;
         // An Act review cannot survive the host leaving the foreground before dispatch.
         if(active()&&task.stage()==OperatorTask.Stage.REVIEW&&task.mode()==Mode.ACT)stopTask();
         super.onPause();
     }
     @Override protected void onResume(){
-        super.onResume();
+        super.onResume();foreground=true;
         if(leftForHandoff&&active()&&task.stage()==OperatorTask.Stage.AWAITING_EXTERNAL&&task.command().kind()!=Commands.Kind.TEXT_FILE){
             leftForHandoff=false;
-            try{task.externalReturned(true);status.setText("Returned from Android handoff. Did the intended app or editor open?");}
-            catch(RuntimeException e){task.stop();status.setText("Handoff status unavailable. Task stopped.");}
+            try{
+                if(quickHandoff){
+                    task.endUnverifiedLaunch();review.setText("");goal.setText("");
+                    status.setText("App handoff sent. Ready for your next command.");
+                }else{
+                    task.externalReturned(true);status.setText("Returned from Android handoff. Did the intended app or editor open?");
+                }
+            }catch(RuntimeException e){task.stop();status.setText("Handoff status unavailable. Task stopped.");}
+            quickHandoff=false;
             refresh();
         }
     }
@@ -224,5 +298,5 @@ public final class OperatorActivity extends Activity {
             });
         });
     }
-    @Override protected void onDestroy(){destroyed=true;writeCancelled=true;if(task!=null)task.stop();worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;writeCancelled=true;if(speech!=null)speech.cancel();if(task!=null)task.stop();worker.shutdown();super.onDestroy();}
 }

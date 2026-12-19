@@ -19,13 +19,22 @@ public final class OperatorInstrumentation extends Instrumentation {
             Intent intent=new Intent(getTargetContext(),OperatorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity=(OperatorActivity)startActivitySync(intent);
             waitPackage(p->p.equals("io.saarthi.operator"));
-            enter("Open SAARTHI QA Target",1);
-            click("Review task");expectText("Dry run");
+            click("More options");
+            enter("Open SAARTHI QA Target",1,false);
+            click("Run command");expectText("Dry run");
             click("Finish preview (no action)");expectText("No Android action was dispatched");
             waitPackage(p->p.equals("io.saarthi.operator"));
 
-            enter("Open SAARTHI QA Target",0);
-            click("Review task");expectText("Waiting for approval");
+            // Quick typed command uses the same approved launch path as a unique final voice command.
+            enter("Open SAARTHI QA Target",0,false);
+            click("Run command");
+            waitPackage(p->p.equals("io.saarthi.operator.test"));
+            getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            waitPackage(p->p.equals("io.saarthi.operator"));
+            expectText("App handoff sent. Ready for your next command.");
+
+            enter("Open SAARTHI QA Target",0,true);
+            click("Run command");expectText("Waiting for approval");
             waitPackage(p->p.equals("io.saarthi.operator"));
             click("Approve handoff");
             waitPackage(p->p.equals("io.saarthi.operator.test"));
@@ -34,15 +43,15 @@ public final class OperatorInstrumentation extends Instrumentation {
             expectText("Returned from Android handoff");
             click("I verified the result");expectText("Task complete");
 
-            enter("Create text file saarthi-qa.txt: QA text",0);
-            click("Review task");expectText("Waiting for approval");
+            enter("Create text file saarthi-qa.txt: QA text",0,false);
+            click("Run command");expectText("Waiting for approval");
             click("Approve handoff");
             waitPackage(p->p.contains("documentsui"));
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
             waitPackage(p->p.equals("io.saarthi.operator"));
             expectText("Document creation cancelled");
             result.putString("SAARTHI_SMOKE_PASS","true");
-            result.putString("verified","Real external app launch, no-action Dry run, explicit result verification, real Android document picker, cancelled picker writes nothing.");
+            result.putString("verified","Direct and reviewed real external app launches, no-action Dry run, explicit result verification, real Android document picker, cancelled picker writes nothing. No microphone inference tested.");
             finish(Activity.RESULT_OK,result);
         }catch(Throwable failure){
             result.putString("SAARTHI_SMOKE_PASS","false");
@@ -50,15 +59,16 @@ public final class OperatorInstrumentation extends Instrumentation {
             finish(Activity.RESULT_CANCELED,result);
         }
     }
-    private void enter(String text,int mode){
+    private void enter(String text,int mode,boolean review){
         runOnMainSync(()->{
             View root=activity.getWindow().getDecorView();
             EditText edit=(EditText)find(root,v->v instanceof EditText);
             edit.setText(text);
             // Mode picker is the second spinner; installed-app picker is first.
             java.util.ArrayList<Spinner> spinners=new java.util.ArrayList<>();collect(root,spinners);
-            if(spinners.size()!=2)throw new AssertionError("Expected two spinners");
+            if(spinners.size()!=3)throw new AssertionError("Expected three spinners");
             spinners.get(1).setSelection(mode);
+            ((CheckBox)find(root,v->v instanceof CheckBox)).setChecked(review);
         });
         waitForIdleSync();
     }

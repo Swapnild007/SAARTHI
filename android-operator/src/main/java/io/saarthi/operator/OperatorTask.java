@@ -15,7 +15,7 @@ final class OperatorTask {
         /** Starts the exact approved Android handoff. Acceptance is not completion. */
         Receipt dispatch(Commands.Command command);
     }
-    enum Stage { REVIEW, AWAITING_EXTERNAL, VERIFY, COMPLETE, STOPPED }
+    enum Stage { REVIEW, AWAITING_EXTERNAL, VERIFY, COMPLETE, HANDOFF_SENT, STOPPED }
     private final Commands.Command command;
     private final Mode mode;
     private final SkyDiveEngine.Route route;
@@ -74,6 +74,18 @@ final class OperatorTask {
             return receipt;
         }catch(RuntimeException e){stop();throw e;}
     }
+    /** For a foreground, explicitly initiated quick app launch only; no general auto approval. */
+    Receipt approveQuickLaunch(){
+        if(command.kind()!=Commands.Kind.OPEN_APP||mode!=Mode.ACT||stage!=Stage.REVIEW)
+            throw new IllegalStateException("Quick launch is limited to opening an app");
+        return approve(ticket());
+    }
+    /** Handoff accepted and host returned; do not fabricate independent app verification. */
+    void endUnverifiedLaunch(){
+        if(command.kind()!=Commands.Kind.OPEN_APP||mode!=Mode.ACT||stage!=Stage.AWAITING_EXTERNAL||!dispatched)
+            throw new IllegalStateException("No quick app launch outstanding");
+        engine.stop(id);pending=null;stage=Stage.HANDOFF_SENT;
+    }
     void finishDry(){
         if(mode!=Mode.DRY||stage!=Stage.REVIEW)throw new IllegalStateException("Dry review required");
         engine.manualDone(id,ticket());pending=null;stage=Stage.STOPPED;
@@ -97,6 +109,6 @@ final class OperatorTask {
     }
     void stop(){
         engine.stop(id);pending=null;
-        if(stage!=Stage.COMPLETE)stage=Stage.STOPPED;
+        if(stage!=Stage.COMPLETE&&stage!=Stage.HANDOFF_SENT)stage=Stage.STOPPED;
     }
 }
