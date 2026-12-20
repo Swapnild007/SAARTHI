@@ -99,7 +99,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd saarthi-unified -no-window -gpu swiftshader_indirect \
             -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none > /tmp/saarthi-emu.log 2>&1 &
           EMULATOR_PID=$!
-          trap 'adb emu kill || true; kill "$EMULATOR_PID" 2>/dev/null || true; tail -45 /tmp/saarthi-emu.log || true' EXIT
+          trap 'adb logcat -d -v brief 2>/dev/null | grep -E "FATAL EXCEPTION|io.saarthi|ActivityTaskManager|SecurityException" | tail -85 || true; adb emu kill || true; kill "$EMULATOR_PID" 2>/dev/null || true; tail -20 /tmp/saarthi-emu.log || true' EXIT
           for i in {1..90}; do
             if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; then break; fi
             sleep 2
