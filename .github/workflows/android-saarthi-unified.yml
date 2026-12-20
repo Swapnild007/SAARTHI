@@ -1,0 +1,113 @@
+name: SAARTHI Unified Android Preview
+on:
+  push:
+    branches: [feature/saarthi-unified-android]
+    paths: ['android-operator/**', 'core/**', '.github/workflows/android-saarthi-unified.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Verify core and unified routing contracts
+        run: |
+          mkdir -p /tmp/saarthi-classes
+          javac --release 17 -d /tmp/saarthi-classes $(find core/src core/tests -name '*.java') \
+            android-operator/src/main/java/io/saarthi/operator/{Commands,OperatorTask,VoiceCommands,OfflineText,SaarthiRouter}.java \
+            android-operator/tests/{OperatorContractTest,VoiceContractTest,OfflineTextContractTest,SaarthiRouterTest}.java
+          for test in OperatorContractTest VoiceContractTest OfflineTextContractTest SaarthiRouterTest; do
+            java -cp /tmp/saarthi-classes io.saarthi.operator.$test
+          done
+          for test in BrainContractTest SkyDiveEngineTest VisionContractTest GroundingContractTest OfflineAssistantTest; do
+            java -cp /tmp/saarthi-classes io.saarthi.brain.$test
+          done
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+      - name: Build local ARM64 inference library
+        run: |
+          cmake -S core/native -B /tmp/saarthi-unified-native -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DSAARTHI_BUILD_VISION=OFF
+          cmake --build /tmp/saarthi-unified-native --target saarthi_inference --parallel 2
+          mkdir -p android-operator/src/main/jniLibs/arm64-v8a
+          cp /tmp/saarthi-unified-native/libsaarthi_inference.so android-operator/src/main/jniLibs/arm64-v8a/
+      - name: Build SAARTHI unified APK and instrumentation
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 -p android-operator -PunifiedPreview assembleDebug assembleDebugAndroidTest; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            echo "Dependency fetch/build attempt $attempt did not finish; retrying"
+            sleep 20
+          done
+          APK=$(find android-operator/build/outputs/apk/debug -name '*.apk' -type f | head -1)
+          TEST_APK=$(find android-operator/build/outputs/apk/androidTest/debug -name '*.apk' -type f | head -1)
+          test -s "$APK" && test -s "$TEST_APK"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/zipalign" -c -P 16 4 "$APK"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libsaarthi_inference.so'
+          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/saarthi-badging
+          grep -F "package: name='io.saarthi.unified.preview'" /tmp/saarthi-badging
+          grep -Fx "application-label:'SAARTHI'" /tmp/saarthi-badging
+          "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/saarthi-permissions
+          test "$(grep -c '^uses-permission:' /tmp/saarthi-permissions)" -eq 1
+          grep -Fx "uses-permission: name='android.permission.RECORD_AUDIO'" /tmp/saarthi-permissions
+          cp "$APK" SAARTHI-Unified-Preview.apk
+          cp "$TEST_APK" SAARTHI-Unified-Instrumentation.apk
+          sha256sum SAARTHI-Unified-Preview.apk > SAARTHI-Unified-Preview.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SAARTHI-Unified-Preview
+          path: |
+            SAARTHI-Unified-Preview.apk
+            SAARTHI-Unified-Preview.sha256
+          retention-days: 14
+          if-no-files-found: error
+      - name: Boot emulator and validate SAARTHI launcher and in-chat handoff
+        run: |
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/saarthi-emu"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name saarthi-unified \
+            --path "$ANDROID_AVD_HOME/saarthi-unified.avd" \
+            --package "system-images;android-35;google_apis;x86_64"
+          if [[ ! -f "$ANDROID_AVD_HOME/saarthi-unified.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' \
+              "$ANDROID_AVD_HOME/saarthi-unified.avd" > "$ANDROID_AVD_HOME/saarthi-unified.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -avd saarthi-unified -no-window -gpu swiftshader_indirect \
+            -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none > /tmp/saarthi-emu.log 2>&1 &
+          EMULATOR_PID=$!
+          trap 'adb logcat -d -v brief 2>/dev/null | grep -E "FATAL EXCEPTION|io.saarthi|ActivityTaskManager|SecurityException" | tail -85 || true; adb emu kill || true; kill "$EMULATOR_PID" 2>/dev/null || true; tail -20 /tmp/saarthi-emu.log || true' EXIT
+          for i in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell input keyevent 82
+          adb install -t SAARTHI-Unified-Preview.apk
+          adb install -t SAARTHI-Unified-Instrumentation.apk
+          timeout 150 adb shell am instrument -w -r \
+            io.saarthi.unified.preview.test/io.saarthi.operator.SaarthiInstrumentation | tee /tmp/saarthi-smoke.log
+          grep -F 'SAARTHI_UNIFIED_SMOKE_PASS=true' /tmp/saarthi-smoke.log

@@ -1,16 +1,17 @@
 plugins { id 'com.android.application' version '8.9.2' }
+def unifiedPreview = providers.gradleProperty('unifiedPreview').isPresent()
 def sideBySidePreview = providers.gradleProperty('sideBySidePreview').isPresent()
 android {
     namespace 'io.saarthi.operator'
     compileSdk 35
     defaultConfig {
-        applicationId = sideBySidePreview ? 'io.saarthi.operator.preview' : 'io.saarthi.operator'
-        resValue('string', 'operator_label', sideBySidePreview ? 'SAARTHI Preview' : 'SAARTHI Operator')
+        applicationId = unifiedPreview ? 'io.saarthi.unified.preview' : (sideBySidePreview ? 'io.saarthi.operator.preview' : 'io.saarthi.operator')
+        resValue('string', 'operator_label', unifiedPreview ? 'SAARTHI' : (sideBySidePreview ? 'SAARTHI Preview' : 'SAARTHI Operator'))
         minSdk 34
         targetSdk 35
         versionCode 3
         versionName '0.5.0-offline-text-preview'
-        testInstrumentationRunner 'io.saarthi.operator.OperatorInstrumentation'
+        testInstrumentationRunner unifiedPreview ? 'io.saarthi.operator.SaarthiInstrumentation' : 'io.saarthi.operator.OperatorInstrumentation'
     }
     sourceSets { main.java.srcDirs = ['src/main/java', '../core/src'] }
     packaging { jniLibs { useLegacyPackaging = false } }
