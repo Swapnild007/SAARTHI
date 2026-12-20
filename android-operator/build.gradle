@@ -1,9 +1,11 @@
 plugins { id 'com.android.application' version '8.9.2' }
+def sideBySidePreview = providers.gradleProperty('sideBySidePreview').isPresent()
 android {
     namespace 'io.saarthi.operator'
     compileSdk 35
     defaultConfig {
-        applicationId 'io.saarthi.operator'
+        applicationId = sideBySidePreview ? 'io.saarthi.operator.preview' : 'io.saarthi.operator'
+        manifestPlaceholders = [operatorLabel: sideBySidePreview ? 'SAARTHI Preview' : 'SAARTHI Operator']
         minSdk 34
         targetSdk 35
         versionCode 3

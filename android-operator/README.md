@@ -112,3 +112,14 @@ write notes, or use the internet. Prompts and replies are not saved by the
 screen. Closing the screen discards late results; the current native request
 may run until its deadline. ARM64 build verification and emulator navigation
 do not verify reply quality, latency or thermals on a real phone.
+
+### Installing beside a legacy Operator build
+
+The CI package **SAARTHI Preview** deliberately uses
+`io.saarthi.operator.preview`, leaving the original
+`io.saarthi.operator` installation and its files untouched. The 0.3, 0.4 and
+early 0.5 downloads used different debug certificates and are not
+in-place updates for each other. Preview artifacts are test builds; do not
+promise upgrades of the preview package across runners until a dedicated,
+protected signing identity is configured and an actual upgrade is tested.
+Do not place the private signing key in source control.

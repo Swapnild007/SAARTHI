@@ -16,30 +16,31 @@ public final class OperatorInstrumentation extends Instrumentation {
     @Override public void onStart(){
         Bundle result=new Bundle();
         try{
+            String operator=getTargetContext().getPackageName(), fixture=getContext().getPackageName();
             Intent intent=new Intent(getTargetContext(),OperatorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity=(OperatorActivity)startActivitySync(intent);
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
             click("More options");
             enter("Open SAARTHI QA Target",1,false);
             click("Run command");expectText("Dry run");
             click("Finish preview (no action)");expectText("No Android action was dispatched");
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
 
             // Quick typed command uses the same approved launch path as a unique final voice command.
             enter("Open SAARTHI QA Target",0,false);
             click("Run command");
-            waitPackage(p->p.equals("io.saarthi.operator.test"));
+            waitPackage(p->p.equals(fixture));
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
             expectText("App handoff sent. Ready for your next command.");
 
             enter("Open SAARTHI QA Target",0,true);
             click("Run command");expectText("Waiting for approval");
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
             click("Approve handoff");
-            waitPackage(p->p.equals("io.saarthi.operator.test"));
+            waitPackage(p->p.equals(fixture));
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
             expectText("Returned from Android handoff");
             click("I verified the result");expectText("Task complete");
 
@@ -48,7 +49,7 @@ public final class OperatorInstrumentation extends Instrumentation {
             click("Approve handoff");
             waitPackage(p->p.contains("documentsui"));
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
-            waitPackage(p->p.equals("io.saarthi.operator"));
+            waitPackage(p->p.equals(operator));
             expectText("Document creation cancelled");
             var monitor=addMonitor(OfflineTextActivity.class.getName(),null,false);
             click("Ask offline");

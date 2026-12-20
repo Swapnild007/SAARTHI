@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build-operator:
     runs-on: ubuntu-latest
@@ -58,7 +59,7 @@ jobs:
           cp "$LIB" android-operator/src/main/jniLibs/arm64-v8a/
       - name: Build and audit signed Android operator
         run: |
-          gradle --no-daemon -p android-operator assembleDebug assembleDebugAndroidTest
+          gradle --no-daemon -p android-operator -PsideBySidePreview assembleDebug assembleDebugAndroidTest
           mapfile -t APKS < <(find android-operator/build/outputs/apk/debug -name "*.apk" -type f)
           test "${#APKS[@]}" -eq 1
           APK="${APKS[0]}"
@@ -66,7 +67,9 @@ jobs:
           "$TOOLS/apksigner" verify --verbose "$APK"
           "$TOOLS/zipalign" -c -P 16 4 "$APK"
           unzip -l "$APK" | grep 'lib/arm64-v8a/libsaarthi_inference.so'
-          "$TOOLS/aapt" dump badging "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | tee /tmp/operator-badging
+          grep -F "package: name='io.saarthi.operator.preview'" /tmp/operator-badging
+          grep -Fx "application-label:'SAARTHI Preview'" /tmp/operator-badging
           "$TOOLS/aapt" dump permissions "$APK" | tee /tmp/operator-permissions
           # The only permitted runtime access is the optional, user-granted microphone.
           test "$(grep -c "^uses-permission:" /tmp/operator-permissions)" -eq 1
@@ -78,15 +81,15 @@ jobs:
           if grep -Eq 'E: (service|receiver|provider|instrumentation)' /tmp/operator-manifest; then
             echo "Unexpected background or test capability"; exit 1
           fi
-          cp "$APK" SAARTHI-Android-Operator.apk
-          sha256sum SAARTHI-Android-Operator.apk | tee SAARTHI-Android-Operator.sha256
-          ls -lh SAARTHI-Android-Operator.apk
+          cp "$APK" SAARTHI-Android-Preview.apk
+          sha256sum SAARTHI-Android-Preview.apk | tee SAARTHI-Android-Preview.sha256
+          ls -lh SAARTHI-Android-Preview.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: SAARTHI-Android-Operator
+          name: SAARTHI-Android-Preview
           path: |
-            SAARTHI-Android-Operator.apk
-            SAARTHI-Android-Operator.sha256
+            SAARTHI-Android-Preview.apk
+            SAARTHI-Android-Preview.sha256
           if-no-files-found: error
           retention-days: 14
   emulator-smoke:
@@ -110,7 +113,7 @@ jobs:
       - name: Provision emulator and build test-only APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
-          gradle --no-daemon -p android-operator assembleDebug assembleDebugAndroidTest
+          gradle --no-daemon -p android-operator -PsideBySidePreview assembleDebug assembleDebugAndroidTest
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           export ANDROID_USER_HOME="$RUNNER_TEMP/saarthi-android"
@@ -128,7 +131,23 @@ jobs:
             printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/saarthi-ci.avd" > "$ANDROID_AVD_HOME/saarthi-ci.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx saarthi-ci
-      - name: Boot isolated Android emulator and test real handoffs
+      - name: Build base-package fixture and verify legacy coexistence input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" = push ]] && gh api repos/Swapnild007/SAARTHI/actions/artifacts/17283195710/zip > /tmp/saarthi-legacy.zip; then
+            echo '922cd831f2d04ce173c5b21d0473dfb37f5aea6a46cf65bd  /tmp/saarthi-legacy.zip' | sha256sum -c -
+            unzip -p /tmp/saarthi-legacy.zip SAARTHI-Android-Operator.apk > /tmp/saarthi-legacy.apk
+          else
+            gradle --no-daemon -p android-operator assembleDebug
+            mapfile -t BASE < <(find android-operator/build/outputs/apk/debug -name '*.apk' -type f)
+            test "${#BASE[@]}" -eq 1
+            cp "${BASE[0]}" /tmp/saarthi-legacy.apk
+            gradle --no-daemon -p android-operator -PsideBySidePreview assembleDebug assembleDebugAndroidTest
+          fi
+          test -s /tmp/saarthi-legacy.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/saarthi-legacy.apk | grep -F "package: name='io.saarthi.operator'"
+      - name: Boot emulator, install alongside legacy, and test real handoffs
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd saarthi-ci -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none > /tmp/operator-emulator.log 2>&1 &
           EMULATOR_PID=$!
@@ -148,7 +167,15 @@ jobs:
           mapfile -t MAIN < <(find android-operator/build/outputs/apk/debug -name '*.apk' -type f)
           mapfile -t TEST < <(find android-operator/build/outputs/apk/androidTest/debug -name '*.apk' -type f)
           test "${#MAIN[@]}" -eq 1 && test "${#TEST[@]}" -eq 1
+          if [[ -s /tmp/saarthi-legacy.apk ]]; then
+            adb install -t /tmp/saarthi-legacy.apk
+            adb shell pm path io.saarthi.operator | grep -F 'package:'
+          fi
           adb install -t "${MAIN[0]}"
+          adb shell pm path io.saarthi.operator.preview | grep -F 'package:'
+          if [[ -s /tmp/saarthi-legacy.apk ]]; then
+            adb shell pm path io.saarthi.operator | grep -F 'package:'
+          fi
           adb install -t "${TEST[0]}"
-          timeout 150 adb shell am instrument -w -r io.saarthi.operator.test/io.saarthi.operator.OperatorInstrumentation | tee /tmp/operator-smoke.log
+          timeout 150 adb shell am instrument -w -r io.saarthi.operator.preview.test/io.saarthi.operator.OperatorInstrumentation | tee /tmp/operator-smoke.log
           grep -F 'SAARTHI_SMOKE_PASS=true' /tmp/operator-smoke.log
