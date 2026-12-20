@@ -18,6 +18,7 @@ public final class SaarthiInstrumentation extends Instrumentation {
     @Override public void onCreate(Bundle arguments){super.onCreate(arguments);start();}
     @Override public void onStart(){
         Bundle result=new Bundle();
+        String phase="starting";
         try{
             String packageName=getTargetContext().getPackageName();
             if(!packageName.equals("io.saarthi.unified.preview"))
@@ -29,21 +30,28 @@ public final class SaarthiInstrumentation extends Instrumentation {
                 throw new AssertionError("SAARTHI chat must be the only launcher");
             if(!"SAARTHI".contentEquals(getTargetContext().getApplicationInfo().loadLabel(pm)))
                 throw new AssertionError("Main app label must be SAARTHI");
+            phase="launching SAARTHI";
             app=(SaarthiActivity)startActivitySync(launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            phase="checking SAARTHI foreground";
             waitForPackage(s->s.equals(packageName));
             waitForText("Your AI");
             waitForText("Import offline model");
+            phase="checking offline chat";
             type("Explain binary search.");
             click("Send");
             waitForText("Import the supported Qwen GGUF model");
             waitForPackage(s->s.equals(packageName));
+            phase="rejecting unsupported device action";
             type("Tap the buy button");
             click("Send");
             waitForText("I cannot safely carry out that device action");
             waitForPackage(s->s.equals(packageName));
+            phase="launching QA target through chat";
             type("Open SAARTHI QA Target");
             click("Send");
+            phase="waiting for QA target foreground";
             waitForPackage(s->!s.equals(packageName)&&s.contains(".test"));
+            phase="returning from QA target";
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
             waitForPackage(s->s.equals(packageName));
             waitForText("Returned from app launch");
@@ -52,7 +60,7 @@ public final class SaarthiInstrumentation extends Instrumentation {
             finish(Activity.RESULT_OK,result);
         }catch(Throwable failure){
             result.putString("SAARTHI_UNIFIED_SMOKE_PASS","false");
-            result.putString("failure",String.valueOf(failure));
+            result.putString("failure",phase+": "+String.valueOf(failure));
             finish(Activity.RESULT_CANCELED,result);
         }
     }
