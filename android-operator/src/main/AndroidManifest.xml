@@ -12,7 +12,7 @@
         <intent><action android:name="android.intent.action.INSERT"/><data android:scheme="content"/></intent>
         <intent><action android:name="android.intent.action.CREATE_DOCUMENT"/><data android:mimeType="text/plain"/></intent>
     </queries>
-    <application android:label="${operatorLabel}" android:allowBackup="false"
+    <application android:label="@string/operator_label" android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
         <activity android:name=".OfflineTextActivity" android:exported="false"/>
         <activity android:name=".OperatorActivity" android:exported="true"

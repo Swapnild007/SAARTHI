@@ -17,6 +17,8 @@ public final class OperatorInstrumentation extends Instrumentation {
         Bundle result=new Bundle();
         try{
             String operator=getTargetContext().getPackageName(), fixture=getContext().getPackageName();
+            if(operator.endsWith(".preview") && !"SAARTHI Preview".contentEquals(getTargetContext().getApplicationInfo().loadLabel(getTargetContext().getPackageManager())))
+                throw new AssertionError("Preview launcher label did not resolve");
             Intent intent=new Intent(getTargetContext(),OperatorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity=(OperatorActivity)startActivitySync(intent);
             waitPackage(p->p.equals(operator));

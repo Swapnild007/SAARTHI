@@ -5,7 +5,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId = sideBySidePreview ? 'io.saarthi.operator.preview' : 'io.saarthi.operator'
-        manifestPlaceholders = [operatorLabel: sideBySidePreview ? 'SAARTHI Preview' : 'SAARTHI Operator']
+        resValue('string', 'operator_label', sideBySidePreview ? 'SAARTHI Preview' : 'SAARTHI Operator')
         minSdk 34
         targetSdk 35
         versionCode 3
