@@ -11,7 +11,7 @@ final class Commands {
     record AppTarget(String label,String pkg,String activity) {
         AppTarget {
             if(label==null||label.isBlank()||label.length()>120||label.codePoints().anyMatch(Character::isISOControl)
-                ||PhoneBrain.restricted(pkg)||APP.equals(pkg)||(APP+".preview").equals(pkg)
+                ||PhoneBrain.restricted(pkg)||APP.equals(pkg)||(APP+".preview").equals(pkg)||"io.saarthi.unified.preview".equals(pkg)
                 ||activity==null||!activity.matches("[A-Za-z0-9_.$]+")||activity.length()>240)
                 throw new IllegalArgumentException("Invalid launch target");
         }
