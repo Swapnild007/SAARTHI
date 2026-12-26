@@ -150,3 +150,6 @@ html[data-motion="cinematic"] .brand-presence{animation:porcelain-arrival .65s c
 html[data-motion="cinematic"] #intro[data-stage="splash"] .intro-feather{animation:porcelain-arrival .7s cubic-bezier(.22,1,.36,1) both}
 @media(prefers-reduced-motion:reduce){.brand-presence,#intro .intro-feather{animation:none!important}}
 html[data-motion="off"] .brand-presence,html[data-motion="off"] #intro .intro-feather{animation:none!important}
+
+/* Accessible conversation options in both themes. */
+#threadActions{color:var(--text);background:var(--soft);border:1px solid var(--stroke);box-shadow:none;font-size:23px;font-weight:700;line-height:1;min-width:44px;min-height:44px;padding:7px 10px;border-radius:12px}#threadActions:hover{background:var(--accent-soft);color:var(--accent)}
